@@ -5,26 +5,9 @@ import { toast } from 'sonner';
 
 export const AudioVisualizer = () => {
   const {
-    isPlaying,
-    isLoaded,
-    currentTime,
-    duration,
     frequencyData,
-    loadAudioFile,
     startMicrophone,
-    play,
-    pause,
-    stop,
   } = useAudioAnalyzer();
-
-  const handleFileSelect = async (file: File) => {
-    const success = await loadAudioFile(file);
-    if (success) {
-      toast.success('Audio loaded! Press play to start.');
-    } else {
-      toast.error('Failed to load audio file');
-    }
-  };
 
   const handleMicrophoneStart = async () => {
     const success = await startMicrophone();
@@ -72,14 +55,6 @@ export const AudioVisualizer = () => {
       {/* Control Panel */}
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 w-full px-4">
         <ControlPanel
-          isPlaying={isPlaying}
-          isLoaded={isLoaded}
-          currentTime={currentTime}
-          duration={duration}
-          onFileSelect={handleFileSelect}
-          onPlay={play}
-          onPause={pause}
-          onStop={stop}
           onMicrophoneStart={handleMicrophoneStart}
         />
       </div>
