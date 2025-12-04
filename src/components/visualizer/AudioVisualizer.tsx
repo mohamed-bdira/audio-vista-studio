@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useCallback, useState } from 'react';
 import { useAudioAnalyzer } from '@/hooks/useAudioAnalyzer';
 import { Scene3D } from './Scene3D';
 import { ControlPanel } from './ControlPanel';
@@ -10,15 +10,39 @@ const getFrequencyHue = (intensity: number): number => {
 };
 
 export const AudioVisualizer = () => {
+  const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'processing'>('idle');
+
+  const handleSpeechStart = useCallback(() => {
+    console.log('Speech started');
+    setSpeechStatus('speaking');
+  }, []);
+
+  const handleSpeechEnd = useCallback(() => {
+    console.log('Speech ended - ready for AI processing');
+    setSpeechStatus('processing');
+    toast.info('Processing your speech...', { duration: 2000 });
+    
+    // Reset to idle after a moment (in real AI integration, this would be after processing)
+    setTimeout(() => setSpeechStatus('idle'), 2000);
+  }, []);
+
   const {
     frequencyData,
+    isSpeaking,
+    audioLevel,
     startMicrophone,
-  } = useAudioAnalyzer();
+  } = useAudioAnalyzer({
+    speechThreshold: 25,
+    silenceDuration: 1500,
+    onSpeechStart: handleSpeechStart,
+    onSpeechEnd: handleSpeechEnd,
+  });
 
   const handleMicrophoneStart = async () => {
     const success = await startMicrophone();
     if (success) {
-      toast.success('Microphone connected!');
+      toast.success('Microphone connected! Start speaking...');
+      setSpeechStatus('idle');
     } else {
       toast.error('Failed to access microphone. Please allow microphone access.');
     }
@@ -53,6 +77,14 @@ export const AudioVisualizer = () => {
       transition: 'background 0.1s ease-out',
     };
   }, [frequencyData]);
+
+  const statusConfig = {
+    idle: { label: 'Listening...', color: 'bg-muted' },
+    speaking: { label: 'Speaking', color: 'bg-green-500' },
+    processing: { label: 'Processing', color: 'bg-yellow-500' },
+  };
+
+  const currentStatus = statusConfig[speechStatus];
 
   return (
     <div className="relative w-full h-screen bg-background overflow-hidden">
@@ -93,6 +125,22 @@ export const AudioVisualizer = () => {
           </p>
         </div>
       </header>
+
+      {/* Speech Status Indicator */}
+      <div className="absolute top-24 left-1/2 -translate-x-1/2 z-10">
+        <div className="glass-panel px-4 py-2 flex items-center gap-3">
+          <div className={`w-3 h-3 rounded-full ${currentStatus.color} ${speechStatus === 'speaking' ? 'animate-pulse' : ''}`} />
+          <span className="text-sm font-body text-foreground">{currentStatus.label}</span>
+          {audioLevel > 0 && (
+            <div className="w-20 h-2 bg-muted rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-75"
+                style={{ width: `${Math.min(100, (audioLevel / 100) * 100)}%` }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Control Panel */}
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 w-full px-4">

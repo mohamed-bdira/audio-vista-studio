@@ -1,14 +1,27 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 
+export interface VADConfig {
+  /** Threshold for detecting speech (0-255), default 30 */
+  speechThreshold?: number;
+  /** Duration of silence before triggering speech end (ms), default 1500 */
+  silenceDuration?: number;
+  /** Callback when speech starts */
+  onSpeechStart?: () => void;
+  /** Callback when speech ends */
+  onSpeechEnd?: () => void;
+}
+
 export interface AudioAnalyzerState {
   isPlaying: boolean;
   isLoaded: boolean;
   currentTime: number;
   duration: number;
   frequencyData: Uint8Array;
+  isSpeaking: boolean;
+  audioLevel: number;
 }
 
-export const useAudioAnalyzer = () => {
+export const useAudioAnalyzer = (vadConfig?: VADConfig) => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyzerRef = useRef<AnalyserNode | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | MediaStreamAudioSourceNode | null>(null);
@@ -16,12 +29,22 @@ export const useAudioAnalyzer = () => {
   const startTimeRef = useRef<number>(0);
   const pauseTimeRef = useRef<number>(0);
   
+  // VAD refs
+  const lastSpeechTimeRef = useRef<number>(Date.now());
+  const wasSpeakingRef = useRef<boolean>(false);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const speechThreshold = vadConfig?.speechThreshold ?? 30;
+  const silenceDuration = vadConfig?.silenceDuration ?? 1500;
+  
   const [state, setState] = useState<AudioAnalyzerState>({
     isPlaying: false,
     isLoaded: false,
     currentTime: 0,
     duration: 0,
     frequencyData: new Uint8Array(64),
+    isSpeaking: false,
+    audioLevel: 0,
   });
 
   const initAudioContext = useCallback(() => {
@@ -62,15 +85,26 @@ export const useAudioAnalyzer = () => {
     const { audioContext, analyzer } = initAudioContext();
     
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        } 
+      });
       const source = audioContext.createMediaStreamSource(stream);
       source.connect(analyzer);
       sourceRef.current = source;
+      
+      // Reset VAD state
+      lastSpeechTimeRef.current = Date.now();
+      wasSpeakingRef.current = false;
       
       setState(prev => ({
         ...prev,
         isPlaying: true,
         isLoaded: true,
+        isSpeaking: false,
       }));
       
       return true;
@@ -123,7 +157,11 @@ export const useAudioAnalyzer = () => {
       sourceRef.current = null;
     }
     pauseTimeRef.current = 0;
-    setState(prev => ({ ...prev, isPlaying: false, currentTime: 0 }));
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    setState(prev => ({ ...prev, isPlaying: false, currentTime: 0, isSpeaking: false }));
   }, []);
 
   const getFrequencyData = useCallback(() => {
@@ -134,21 +172,71 @@ export const useAudioAnalyzer = () => {
     return dataArray;
   }, []);
 
+  // Voice Activity Detection logic
+  const processVAD = useCallback((frequencyData: Uint8Array) => {
+    // Calculate average audio level (focus on voice frequencies: ~300Hz-3000Hz)
+    const voiceStart = Math.floor(frequencyData.length * 0.1);
+    const voiceEnd = Math.floor(frequencyData.length * 0.6);
+    let sum = 0;
+    for (let i = voiceStart; i < voiceEnd; i++) {
+      sum += frequencyData[i];
+    }
+    const avgLevel = sum / (voiceEnd - voiceStart);
+    
+    const isCurrentlySpeaking = avgLevel > speechThreshold;
+    const now = Date.now();
+    
+    if (isCurrentlySpeaking) {
+      lastSpeechTimeRef.current = now;
+      
+      // Speech just started
+      if (!wasSpeakingRef.current) {
+        wasSpeakingRef.current = true;
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+        vadConfig?.onSpeechStart?.();
+        setState(prev => ({ ...prev, isSpeaking: true }));
+      }
+    } else if (wasSpeakingRef.current) {
+      // Currently silent but was speaking
+      const silentFor = now - lastSpeechTimeRef.current;
+      
+      if (silentFor >= silenceDuration && !silenceTimerRef.current) {
+        // Trigger speech end
+        wasSpeakingRef.current = false;
+        vadConfig?.onSpeechEnd?.();
+        setState(prev => ({ ...prev, isSpeaking: false }));
+      }
+    }
+    
+    return avgLevel;
+  }, [speechThreshold, silenceDuration, vadConfig]);
+
   useEffect(() => {
     let animationId: number;
     
     const updateTime = () => {
       if (state.isPlaying && audioContextRef.current && audioBufferRef.current) {
         const currentTime = audioContextRef.current.currentTime - startTimeRef.current;
+        const frequencyData = getFrequencyData();
+        const audioLevel = processVAD(frequencyData);
+        
         setState(prev => ({
           ...prev,
           currentTime: Math.min(currentTime, prev.duration),
-          frequencyData: getFrequencyData(),
+          frequencyData,
+          audioLevel,
         }));
       } else if (state.isPlaying) {
+        const frequencyData = getFrequencyData();
+        const audioLevel = processVAD(frequencyData);
+        
         setState(prev => ({
           ...prev,
-          frequencyData: getFrequencyData(),
+          frequencyData,
+          audioLevel,
         }));
       }
       animationId = requestAnimationFrame(updateTime);
@@ -156,8 +244,13 @@ export const useAudioAnalyzer = () => {
     
     animationId = requestAnimationFrame(updateTime);
     
-    return () => cancelAnimationFrame(animationId);
-  }, [state.isPlaying, getFrequencyData]);
+    return () => {
+      cancelAnimationFrame(animationId);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+    };
+  }, [state.isPlaying, getFrequencyData, processVAD]);
 
   return {
     ...state,
