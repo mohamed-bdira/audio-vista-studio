@@ -7,6 +7,11 @@ interface ParticleRingProps {
   particleCount?: number;
 }
 
+// Maps intensity (0-1) to rainbow hue: blue (low) → cyan → green → yellow → orange → red (high)
+const getFrequencyHue = (intensity: number): number => {
+  return 0.66 - intensity * 0.66;
+};
+
 export const ParticleRing = ({ frequencyData, particleCount = 500 }: ParticleRingProps) => {
   const pointsRef = useRef<THREE.Points>(null);
   
@@ -30,9 +35,9 @@ export const ParticleRing = ({ frequencyData, particleCount = 500 }: ParticleRin
       originalPositions[i * 3 + 1] = y;
       originalPositions[i * 3 + 2] = z;
       
-      const t = i / particleCount;
+      // Start with blue
       const color = new THREE.Color();
-      color.setHSL(0.5 + t * 0.3, 1, 0.6);
+      color.setHSL(0.66, 1, 0.6);
       colors[i * 3] = color.r;
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
@@ -62,9 +67,10 @@ export const ParticleRing = ({ frequencyData, particleCount = 500 }: ParticleRin
       positionAttribute.setY(i, originalPositions[i * 3 + 1] + normalizedValue * 1.5);
       positionAttribute.setZ(i, Math.sin(angle) * radius);
       
-      // Update color based on frequency
+      // Update color based on frequency - rainbow gradient
+      const hue = getFrequencyHue(normalizedValue);
       const color = new THREE.Color();
-      color.setHSL(0.5 + normalizedValue * 0.3, 1, 0.4 + normalizedValue * 0.4);
+      color.setHSL(hue, 1, 0.4 + normalizedValue * 0.4);
       colorAttribute.setXYZ(i, color.r, color.g, color.b);
     }
     
