@@ -78,11 +78,11 @@ export const AudioVisualizer = () => {
     };
   }, [frequencyData]);
 
-  const statusConfig = {
-    idle: { label: 'Listening...', color: 'bg-muted' },
-    speaking: { label: 'Speaking', color: 'bg-green-500' },
-    processing: { label: 'Processing', color: 'bg-yellow-500' },
-  };
+const statusConfig = {
+  idle: { label: 'Listening...', color: 'bg-muted mt-5' },
+  speaking: { label: 'Speaking', color: 'bg-green-500 mt-5' },
+  processing: { label: 'Processing', color: 'bg-yellow-500 mt-5' },
+};
 
   const currentStatus = statusConfig[speechStatus];
 
@@ -127,7 +127,7 @@ export const AudioVisualizer = () => {
       </header>
 
       {/* Speech Status Indicator */}
-      <div className="absolute top-24 left-1/2 -translate-x-1/2 z-10">
+      <div className="absolute top-24 left-1/2 -translate-x-1/2 z-10 pt-6">
         <div className="glass-panel px-4 py-2 flex items-center gap-3">
           <div className={`w-3 h-3 rounded-full ${currentStatus.color} ${speechStatus === 'speaking' ? 'animate-pulse' : ''}`} />
           <span className="text-sm font-body text-foreground">{currentStatus.label}</span>
