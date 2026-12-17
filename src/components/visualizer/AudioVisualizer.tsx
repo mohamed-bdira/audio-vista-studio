@@ -1,14 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useAudioAnalyzer } from '@/hooks/useAudioAnalyzer';
 import { useWallpaperEngine } from '@/hooks/useWallpaperEngine';
 import { Scene3D } from './Scene3D';
+import { toColorTheme, type ColorTheme } from './visualSettings';
 
-// Maps intensity (0-1) to rainbow hue: blue (low) → red (high)
-const getFrequencyHue = (intensity: number): number => {
-  return 240 - intensity * 240; // 240 (blue) to 0 (red)
-};
-
-const glowBackground = (frequencyData: Uint8Array) => {
+const glowBackground = (frequencyData: Uint8Array, theme: ColorTheme) => {
   const bassRange = Math.floor(frequencyData.length * 0.3);
   let bassSum = 0;
   let sum = 0;
@@ -19,7 +15,8 @@ const glowBackground = (frequencyData: Uint8Array) => {
   const bassAvg = bassSum / bassRange / 255;
   const avgIntensity = sum / frequencyData.length / 255;
 
-  const hue = getFrequencyHue(bassAvg);
+  // Degrees: rainbow runs blue (quiet) to red (loud); one colour keeps its hue.
+  const hue = theme.single ? theme.hue * 360 : 240 - bassAvg * 240;
   const opacity = 0.1 + avgIntensity * 0.25;
   const spread = 50 + avgIntensity * 20;
 
@@ -50,26 +47,25 @@ export const AudioVisualizer = () => {
 
   // Background glow that follows the bass, updated directly every frame.
   const glowRef = useRef<HTMLDivElement>(null);
+  const { settings } = wallpaper;
+  const [r, g, b] = settings.color;
+  const theme = useMemo(() => toColorTheme(settings.theme, r, g, b), [settings.theme, r, g, b]);
   useEffect(() => {
     let frame: number;
     const tick = () => {
-      if (glowRef.current) glowRef.current.style.background = glowBackground(frequencyData);
+      if (glowRef.current) glowRef.current.style.background = glowBackground(frequencyData, theme);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [frequencyData]);
+  }, [frequencyData, theme]);
 
   return (
     <div className="relative w-full h-screen bg-background overflow-hidden">
       <div ref={glowRef} className="absolute inset-0 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-card/50" />
       <div className="absolute inset-0">
-        <Scene3D
-          frequencyData={frequencyData}
-          beatPulse={wallpaper.settings.beatPulse}
-          idleBreathing={wallpaper.settings.idleBreathing}
-        />
+        <Scene3D frequencyData={frequencyData} settings={settings} />
       </div>
     </div>
   );

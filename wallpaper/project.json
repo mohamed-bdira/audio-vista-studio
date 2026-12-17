@@ -6,8 +6,31 @@
   "general": {
     "supportsaudioprocessing": true,
     "properties": {
-      "sensitivity": {
+      "theme": {
+        "order": 100,
+        "text": "Colour theme",
+        "type": "combo",
+        "value": "rainbow",
+        "options": [
+          {
+            "label": "Rainbow",
+            "value": "rainbow"
+          },
+          {
+            "label": "One colour",
+            "value": "single"
+          }
+        ]
+      },
+      "schemecolor": {
         "order": 101,
+        "text": "Colour",
+        "type": "color",
+        "value": "0.13 0.83 0.93",
+        "condition": "theme.value == 'single'"
+      },
+      "sensitivity": {
+        "order": 110,
         "text": "Audio sensitivity",
         "type": "slider",
         "min": 0.5,
@@ -17,17 +40,70 @@
         "precision": 1,
         "value": 1.2
       },
+      "barcount": {
+        "order": 120,
+        "text": "Number of bars",
+        "type": "slider",
+        "min": 32,
+        "max": 128,
+        "step": 16,
+        "fraction": false,
+        "value": 64
+      },
+      "mirror": {
+        "order": 121,
+        "text": "Mirror left and right",
+        "type": "bool",
+        "value": true
+      },
+      "spinspeed": {
+        "order": 130,
+        "text": "Spin speed",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 3
+      },
+      "glow": {
+        "order": 131,
+        "text": "Glow strength",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 5
+      },
       "beatpulse": {
-        "order": 102,
+        "order": 132,
         "text": "Pulse on the beat",
         "type": "bool",
         "value": true
       },
       "idlebreathing": {
-        "order": 103,
+        "order": 133,
         "text": "Breathe when silent",
         "type": "bool",
         "value": true
+      },
+      "particles": {
+        "order": 140,
+        "text": "Particles",
+        "type": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 100,
+        "fraction": false,
+        "value": 400
+      },
+      "cameraheight": {
+        "order": 141,
+        "text": "Camera height",
+        "type": "slider",
+        "min": 1,
+        "max": 10,
+        "fraction": false,
+        "value": 5
       }
     }
   }

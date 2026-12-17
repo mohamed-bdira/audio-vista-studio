@@ -2,18 +2,15 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AudioDynamics } from './audioDynamics';
+import { themeColor, type ColorTheme } from './visualSettings';
 
 interface CentralOrbProps {
   frequencyData: Uint8Array;
   dynamics: AudioDynamics;
+  theme: ColorTheme;
 }
 
-// Maps intensity (0-1) to rainbow hue: blue (low) → cyan → green → yellow → orange → red (high)
-const getFrequencyHue = (intensity: number): number => {
-  return 0.66 - intensity * 0.66;
-};
-
-export const CentralOrb = ({ frequencyData, dynamics }: CentralOrbProps) => {
+export const CentralOrb = ({ frequencyData, dynamics, theme }: CentralOrbProps) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const glowRef = useRef<THREE.Mesh>(null);
   const innerMaterial = useMemo(() => new THREE.MeshStandardMaterial({
@@ -59,8 +56,7 @@ export const CentralOrb = ({ frequencyData, dynamics }: CentralOrbProps) => {
     glowRef.current.scale.setScalar(scale * 1.5);
     
     // Update color based on bass intensity - rainbow gradient
-    const hue = getFrequencyHue(bassAvg);
-    const color = new THREE.Color().setHSL(hue, 1, 0.5);
+    const color = themeColor(theme, bassAvg, 0.5, new THREE.Color());
     
     innerMaterial.color = color;
     innerMaterial.emissive = color;

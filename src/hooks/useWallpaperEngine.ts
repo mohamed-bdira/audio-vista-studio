@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  DEFAULT_VISUAL_SETTINGS,
+  type VisualSettings,
+} from '@/components/visualizer/visualSettings';
 
 /**
  * Wallpaper Engine integration.
@@ -31,11 +35,47 @@ declare global {
   }
 }
 
-export interface WallpaperSettings {
+export interface WallpaperSettings extends VisualSettings {
   sensitivity: number;
-  beatPulse: boolean;
-  idleBreathing: boolean;
 }
+
+type Props = Record<string, WEUserProperty<unknown>>;
+
+const num = (props: Props, key: string, fallback: number) =>
+  props[key] !== undefined && Number.isFinite(Number(props[key].value))
+    ? Number(props[key].value)
+    : fallback;
+
+const bool = (props: Props, key: string, fallback: boolean) =>
+  props[key] !== undefined ? Boolean(props[key].value) : fallback;
+
+// Wallpaper Engine sends colours as "r g b", each 0..1.
+const rgb = (props: Props, key: string, fallback: [number, number, number]) => {
+  const parts = String(props[key]?.value ?? '').trim().split(/\s+/).map(Number);
+  return parts.length === 3 && parts.every(Number.isFinite)
+    ? (parts as [number, number, number])
+    : fallback;
+};
+
+/** Merge the properties Wallpaper Engine sent (often only the changed ones). */
+const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings => ({
+  sensitivity: num(props, 'sensitivity', prev.sensitivity),
+  theme:
+    props.theme !== undefined
+      ? props.theme.value === 'single'
+        ? 'single'
+        : 'rainbow'
+      : prev.theme,
+  color: rgb(props, 'schemecolor', prev.color),
+  barCount: Math.round(num(props, 'barcount', prev.barCount)),
+  mirror: bool(props, 'mirror', prev.mirror),
+  spinSpeed: num(props, 'spinspeed', prev.spinSpeed),
+  glow: num(props, 'glow', prev.glow),
+  particleCount: Math.round(num(props, 'particles', prev.particleCount)),
+  cameraHeight: num(props, 'cameraheight', prev.cameraHeight),
+  beatPulse: bool(props, 'beatpulse', prev.beatPulse),
+  idleBreathing: bool(props, 'idlebreathing', prev.idleBreathing),
+});
 
 const BIN_COUNT = 64;
 // Same feel as the analyser's smoothingTimeConstant of 0.8, applied per frame.
@@ -49,9 +89,8 @@ export const useWallpaperEngine = () => {
   const [active, setActive] = useState(isWallpaperEngine);
   const frequencyData = useRef(new Uint8Array(BIN_COUNT)).current;
   const [settings, setSettings] = useState<WallpaperSettings>({
+    ...DEFAULT_VISUAL_SETTINGS,
     sensitivity: 1.2,
-    beatPulse: true,
-    idleBreathing: true,
   });
 
   const targetRef = useRef(new Float32Array(BIN_COUNT));
@@ -63,17 +102,7 @@ export const useWallpaperEngine = () => {
   // Registered right away: the engine sends them once the page has loaded.
   useEffect(() => {
     window.wallpaperPropertyListener = {
-      applyUserProperties: (props) => {
-        setSettings((prev) => ({
-          sensitivity:
-            props.sensitivity !== undefined ? Number(props.sensitivity.value) : prev.sensitivity,
-          beatPulse: props.beatpulse !== undefined ? Boolean(props.beatpulse.value) : prev.beatPulse,
-          idleBreathing:
-            props.idlebreathing !== undefined
-              ? Boolean(props.idlebreathing.value)
-              : prev.idleBreathing,
-        }));
-      },
+      applyUserProperties: (props) => setSettings((prev) => applyProps(prev, props)),
     };
   }, []);
 

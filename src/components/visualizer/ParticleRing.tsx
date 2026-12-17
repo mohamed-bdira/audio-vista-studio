@@ -1,18 +1,15 @@
 import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { themeColor, type ColorTheme } from './visualSettings';
 
 interface ParticleRingProps {
   frequencyData: Uint8Array;
+  theme: ColorTheme;
   particleCount?: number;
 }
 
-// Maps intensity (0-1) to rainbow hue: blue (low) → cyan → green → yellow → orange → red (high)
-const getFrequencyHue = (intensity: number): number => {
-  return 0.66 - intensity * 0.66;
-};
-
-export const ParticleRing = ({ frequencyData, particleCount = 500 }: ParticleRingProps) => {
+export const ParticleRing = ({ frequencyData, theme, particleCount = 500 }: ParticleRingProps) => {
   const pointsRef = useRef<THREE.Points>(null);
   
   const { positions, colors, originalPositions } = useMemo(() => {
@@ -68,9 +65,7 @@ export const ParticleRing = ({ frequencyData, particleCount = 500 }: ParticleRin
       positionAttribute.setZ(i, Math.sin(angle) * radius);
       
       // Update color based on frequency - rainbow gradient
-      const hue = getFrequencyHue(normalizedValue);
-      const color = new THREE.Color();
-      color.setHSL(hue, 1, 0.4 + normalizedValue * 0.4);
+      const color = themeColor(theme, normalizedValue, 0.4 + normalizedValue * 0.4, new THREE.Color());
       colorAttribute.setXYZ(i, color.r, color.g, color.b);
     }
     

@@ -2,21 +2,19 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AudioDynamics } from './audioDynamics';
+import { themeColor, type ColorTheme } from './visualSettings';
 
 interface AudioBarsProps {
   frequencyData: Uint8Array;
   dynamics: AudioDynamics;
+  theme: ColorTheme;
   barCount?: number;
+  /** Both halves show the whole spectrum; off spreads it once round the ring. */
+  mirror?: boolean;
 }
 
-// Maps intensity (0-1) to rainbow hue: blue (low) → cyan → green → yellow → orange → red (high)
-const getFrequencyHue = (intensity: number): number => {
-  // Hue goes from 0.66 (blue) to 0 (red) as intensity increases
-  return 0.66 - intensity * 0.66;
-};
-
 const RADIUS = 4;
-const BAR_WIDTH = 0.22;
+const MAX_BAR_WIDTH = 0.22;
 const MIN_HEIGHT = 0.15;
 const MAX_HEIGHT = 3.2;
 
@@ -27,7 +25,7 @@ const MAX_HEIGHT = 3.2;
  *
  * In silence (dynamics.idle) a slow wave breathes around the ring in dimmed colour.
  */
-export const AudioBars = ({ frequencyData, dynamics, barCount = 64 }: AudioBarsProps) => {
+export const AudioBars = ({ frequencyData, dynamics, theme, barCount = 64, mirror = true }: AudioBarsProps) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tempColor = useMemo(() => new THREE.Color(), []);
@@ -36,15 +34,17 @@ export const AudioBars = ({ frequencyData, dynamics, barCount = 64 }: AudioBarsP
     const mesh = meshRef.current;
     if (!mesh) return;
 
-    const half = barCount / 2;
-    const binsPerBar = frequencyData.length / half;
+    const span = mirror ? barCount / 2 : barCount;
+    const binsPerBar = frequencyData.length / span;
     const angleStep = (Math.PI * 2) / barCount;
+    // Narrower bars when there are many, so gaps stay between them.
+    const barWidth = Math.min(MAX_BAR_WIDTH, RADIUS * angleStep * 0.6);
     const time = clock.getElapsedTime();
     const { idle, breath } = dynamics;
 
     for (let i = 0; i < barCount; i++) {
       // Mirror: bar i and bar (barCount - 1 - i) show the same frequencies.
-      const k = i < half ? i : barCount - 1 - i;
+      const k = !mirror || i < span ? i : barCount - 1 - i;
 
       // Average this bar's share of the frequency bins.
       const start = Math.floor(k * binsPerBar);
@@ -63,13 +63,13 @@ export const AudioBars = ({ frequencyData, dynamics, barCount = 64 }: AudioBarsP
 
       dummy.position.set(Math.cos(angle) * RADIUS, height / 2, Math.sin(angle) * RADIUS);
       dummy.rotation.set(0, -angle, 0);
-      dummy.scale.set(BAR_WIDTH, height, BAR_WIDTH);
+      dummy.scale.set(barWidth, height, barWidth);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
       // Fixed lightness keeps loud bars fully coloured; bloom supplies the brightness.
       // Dimmer while idle, so a silent desktop is calm.
-      tempColor.setHSL(getFrequencyHue(normalizedValue), 1, 0.5 - idle * (0.22 - breath * 0.08));
+      themeColor(theme, normalizedValue, 0.5 - idle * (0.22 - breath * 0.08), tempColor);
       mesh.setColorAt(i, tempColor);
     }
 
