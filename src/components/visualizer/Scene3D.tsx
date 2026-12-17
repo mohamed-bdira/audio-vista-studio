@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, PerspectiveCamera, Environment } from '@react-three/drei';
+import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { AudioBars } from './AudioBars';
 import { ParticleRing } from './ParticleRing';
 import { CentralOrb } from './CentralOrb';
@@ -31,7 +32,7 @@ export const Scene3D = ({ frequencyData }: Scene3DProps) => {
         
         {/* Visualizer components */}
         <CentralOrb frequencyData={frequencyData} />
-        <AudioBars frequencyData={frequencyData} barCount={32} />
+        <AudioBars frequencyData={frequencyData} barCount={64} />
         <ParticleRing frequencyData={frequencyData} particleCount={400} />
         
         {/* Ground reflection */}
@@ -46,6 +47,11 @@ export const Scene3D = ({ frequencyData }: Scene3DProps) => {
           />
         </mesh>
       </Suspense>
+
+      {/* Bloom: bright colours bleed light, so bars, orb and particles glow like neon. */}
+      <EffectComposer>
+        <Bloom mipmapBlur luminanceThreshold={0.35} luminanceSmoothing={0.3} intensity={0.8} radius={0.6} />
+      </EffectComposer>
     </Canvas>
   );
 };
