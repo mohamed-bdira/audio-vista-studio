@@ -33,6 +33,8 @@ declare global {
 
 export interface WallpaperSettings {
   sensitivity: number;
+  beatPulse: boolean;
+  idleBreathing: boolean;
 }
 
 const BIN_COUNT = 64;
@@ -48,6 +50,8 @@ export const useWallpaperEngine = () => {
   const frequencyData = useRef(new Uint8Array(BIN_COUNT)).current;
   const [settings, setSettings] = useState<WallpaperSettings>({
     sensitivity: 1.2,
+    beatPulse: true,
+    idleBreathing: true,
   });
 
   const targetRef = useRef(new Float32Array(BIN_COUNT));
@@ -60,9 +64,15 @@ export const useWallpaperEngine = () => {
   useEffect(() => {
     window.wallpaperPropertyListener = {
       applyUserProperties: (props) => {
-        if (props.sensitivity !== undefined) {
-          setSettings({ sensitivity: Number(props.sensitivity.value) });
-        }
+        setSettings((prev) => ({
+          sensitivity:
+            props.sensitivity !== undefined ? Number(props.sensitivity.value) : prev.sensitivity,
+          beatPulse: props.beatpulse !== undefined ? Boolean(props.beatpulse.value) : prev.beatPulse,
+          idleBreathing:
+            props.idlebreathing !== undefined
+              ? Boolean(props.idlebreathing.value)
+              : prev.idleBreathing,
+        }));
       },
     };
   }, []);

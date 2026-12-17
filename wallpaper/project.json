@@ -16,6 +16,18 @@
         "fraction": true,
         "precision": 1,
         "value": 1.2
+      },
+      "beatpulse": {
+        "order": 102,
+        "text": "Pulse on the beat",
+        "type": "bool",
+        "value": true
+      },
+      "idlebreathing": {
+        "order": 103,
+        "text": "Breathe when silent",
+        "type": "bool",
+        "value": true
       }
     }
   }

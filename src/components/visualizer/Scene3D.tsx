@@ -4,15 +4,24 @@ import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { AudioBars } from './AudioBars';
 import { ParticleRing } from './ParticleRing';
 import { CentralOrb } from './CentralOrb';
+import { BeatRing } from './BeatRing';
+import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { Suspense } from 'react';
 
 interface Scene3DProps {
   frequencyData: Uint8Array;
+  beatPulse?: boolean;
+  idleBreathing?: boolean;
 }
 
-export const Scene3D = ({ frequencyData }: Scene3DProps) => {
+export const Scene3D = ({ frequencyData, beatPulse = true, idleBreathing = true }: Scene3DProps) => {
+  const dynamics = useAudioDynamics(beatPulse, idleBreathing);
+
   return (
     <Canvas className="w-full h-full" dpr={[1, 2]}>
+      {/* First, so beat and silence are worked out before anything reads them. */}
+      <AudioDynamicsUpdater dynamics={dynamics} frequencyData={frequencyData} />
+
       <PerspectiveCamera makeDefault position={[0, 5, 10]} fov={60} />
       <OrbitControls
         enablePan={false}
@@ -31,8 +40,9 @@ export const Scene3D = ({ frequencyData }: Scene3DProps) => {
         <pointLight position={[0, 5, 0]} intensity={0.8} color="#8800ff" />
         
         {/* Visualizer components */}
-        <CentralOrb frequencyData={frequencyData} />
-        <AudioBars frequencyData={frequencyData} barCount={64} />
+        <CentralOrb frequencyData={frequencyData} dynamics={dynamics} />
+        <AudioBars frequencyData={frequencyData} dynamics={dynamics} barCount={64} />
+        <BeatRing dynamics={dynamics} />
         <ParticleRing frequencyData={frequencyData} particleCount={400} />
         
         {/* Ground reflection */}

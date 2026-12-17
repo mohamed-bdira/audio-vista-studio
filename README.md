@@ -61,8 +61,8 @@ npm run build:wallpaper
 This writes `dist-wallpaper/` with a self-contained `index.html` and `project.json`
 (from `wallpaper/`). In Wallpaper Engine, open the Wallpaper Editor, choose
 **Create Wallpaper**, and pick `dist-wallpaper/index.html`. Inside Wallpaper Engine the
-visualizer reacts to your system audio. The audio sensitivity setting is
-defined in `wallpaper/project.json`. In a normal browser, click anywhere to
+visualizer reacts to your system audio. Its settings (audio sensitivity,
+pulse on the beat, breathe when silent) are defined in `wallpaper/project.json`. In a normal browser, click anywhere to
 start the microphone.
 
 ## What technologies are used for this project?

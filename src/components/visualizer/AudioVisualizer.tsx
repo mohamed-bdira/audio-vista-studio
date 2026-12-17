@@ -65,7 +65,11 @@ export const AudioVisualizer = () => {
       <div ref={glowRef} className="absolute inset-0 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-card/50" />
       <div className="absolute inset-0">
-        <Scene3D frequencyData={frequencyData} />
+        <Scene3D
+          frequencyData={frequencyData}
+          beatPulse={wallpaper.settings.beatPulse}
+          idleBreathing={wallpaper.settings.idleBreathing}
+        />
       </div>
     </div>
   );
