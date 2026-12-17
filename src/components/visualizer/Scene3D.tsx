@@ -50,6 +50,7 @@ export const Scene3D = ({ frequencyData, settings = DEFAULT_VISUAL_SETTINGS }: S
           theme={theme}
           barCount={settings.barCount}
           mirror={settings.mirror}
+          peakCaps={settings.peakCaps}
         />
         <BeatRing dynamics={dynamics} theme={theme} />
         {settings.particleCount > 0 && (

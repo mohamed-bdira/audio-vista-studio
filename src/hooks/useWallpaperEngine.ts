@@ -37,6 +37,8 @@ declare global {
 
 export interface WallpaperSettings extends VisualSettings {
   sensitivity: number;
+  /** Scale to the recent loudest level, so quiet and loud tracks both fill the ring. */
+  autoLevel: boolean;
 }
 
 type Props = Record<string, WEUserProperty<unknown>>;
@@ -60,6 +62,8 @@ const rgb = (props: Props, key: string, fallback: [number, number, number]) => {
 /** Merge the properties Wallpaper Engine sent (often only the changed ones). */
 const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings => ({
   sensitivity: num(props, 'sensitivity', prev.sensitivity),
+  autoLevel: bool(props, 'autolevel', prev.autoLevel),
+  peakCaps: bool(props, 'peakcaps', prev.peakCaps),
   theme:
     props.theme !== undefined
       ? props.theme.value === 'single'
@@ -78,8 +82,15 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
 });
 
 const BIN_COUNT = 64;
-// Same feel as the analyser's smoothingTimeConstant of 0.8, applied per frame.
-const SMOOTHING = 0.75;
+// Bars rise fast and fall slowly: seconds for each to close most of the gap.
+const RISE_TIME = 0.03;
+const FALL_TIME = 0.18;
+// Automatic level: aim the loudest recent bin at this height (0..1),
+// forget a loud passage with this half-life, and never boost beyond MAX_BOOST.
+const AUTO_TARGET = 0.8;
+const AUTO_HALF_LIFE = 5;
+const MAX_BOOST = 6;
+const MIN_BOOST = 0.5;
 
 export const isWallpaperEngine = () =>
   typeof window !== 'undefined' &&
@@ -91,12 +102,17 @@ export const useWallpaperEngine = () => {
   const [settings, setSettings] = useState<WallpaperSettings>({
     ...DEFAULT_VISUAL_SETTINGS,
     sensitivity: 1.2,
+    autoLevel: true,
   });
 
   const targetRef = useRef(new Float32Array(BIN_COUNT));
   const currentRef = useRef(new Float32Array(BIN_COUNT));
   const sensitivityRef = useRef(settings.sensitivity);
   sensitivityRef.current = settings.sensitivity;
+  const autoLevelRef = useRef(settings.autoLevel);
+  autoLevelRef.current = settings.autoLevel;
+  const recentPeakRef = useRef(0);
+  const lastCallbackRef = useRef(0);
 
   // Properties from project.json, set by the user in Wallpaper Engine.
   // Registered right away: the engine sends them once the page has loaded.
@@ -126,21 +142,46 @@ export const useWallpaperEngine = () => {
 
     window.wallpaperRegisterAudioListener((audio) => {
       const target = targetRef.current;
-      const gain = sensitivityRef.current;
+      const now = performance.now();
+      const dt = lastCallbackRef.current ? Math.min(0.2, (now - lastCallbackRef.current) / 1000) : 0;
+      lastCallbackRef.current = now;
+
+      let loudest = 0;
       for (let i = 0; i < BIN_COUNT; i++) {
         const left = audio[i] ?? 0;
         const right = audio[i + BIN_COUNT] ?? 0;
-        target[i] = Math.min(1, ((left + right) / 2) * gain);
+        target[i] = (left + right) / 2;
+        loudest = Math.max(loudest, target[i]);
       }
+
+      // Recent peak jumps up at once and fades slowly, so the level drops
+      // straight away for a loud track and creeps back up for a quiet one.
+      recentPeakRef.current = Math.max(
+        loudest,
+        recentPeakRef.current * Math.pow(0.5, dt / AUTO_HALF_LIFE),
+      );
+      const boost = autoLevelRef.current
+        ? Math.min(MAX_BOOST, Math.max(MIN_BOOST, AUTO_TARGET / Math.max(recentPeakRef.current, 0.01)))
+        : 1;
+
+      // Sensitivity is a trim on top of the automatic level.
+      const gain = sensitivityRef.current * boost;
+      for (let i = 0; i < BIN_COUNT; i++) target[i] = Math.min(1, target[i] * gain);
     });
 
     // Ease toward the latest values every frame so 30 Hz input looks smooth.
     let frame: number;
-    const tick = () => {
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      const rise = 1 - Math.exp(-dt / RISE_TIME);
+      const fall = 1 - Math.exp(-dt / FALL_TIME);
       const target = targetRef.current;
       const current = currentRef.current;
       for (let i = 0; i < BIN_COUNT; i++) {
-        current[i] = current[i] * SMOOTHING + target[i] * (1 - SMOOTHING);
+        const step = target[i] > current[i] ? rise : fall;
+        current[i] += (target[i] - current[i]) * step;
         frequencyData[i] = Math.round(current[i] * 255);
       }
       frame = requestAnimationFrame(tick);

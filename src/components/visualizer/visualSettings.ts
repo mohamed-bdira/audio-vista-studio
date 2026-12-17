@@ -12,6 +12,8 @@ export interface VisualSettings {
   color: [number, number, number];
   barCount: number;
   mirror: boolean;
+  /** A small cap above each bar marks its recent peak, then falls. */
+  peakCaps: boolean;
   /** 0..10, 0 stops the camera turning. */
   spinSpeed: number;
   /** 0..10, 0 turns the bloom glow off. */
@@ -28,6 +30,7 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   color: [0.13, 0.83, 0.93],
   barCount: 64,
   mirror: true,
+  peakCaps: true,
   spinSpeed: 3,
   glow: 5,
   particleCount: 400,

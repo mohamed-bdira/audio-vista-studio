@@ -40,6 +40,12 @@
         "precision": 1,
         "value": 1.2
       },
+      "autolevel": {
+        "order": 111,
+        "text": "Automatic level",
+        "type": "bool",
+        "value": true
+      },
       "barcount": {
         "order": 120,
         "text": "Number of bars",
@@ -53,6 +59,12 @@
       "mirror": {
         "order": 121,
         "text": "Mirror left and right",
+        "type": "bool",
+        "value": true
+      },
+      "peakcaps": {
+        "order": 122,
+        "text": "Peak caps",
         "type": "bool",
         "value": true
       },

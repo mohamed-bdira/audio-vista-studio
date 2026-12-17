@@ -62,7 +62,7 @@ This writes `dist-wallpaper/` with a self-contained `index.html` and `project.js
 (from `wallpaper/`). In Wallpaper Engine, open the Wallpaper Editor, choose
 **Create Wallpaper**, and pick `dist-wallpaper/index.html`. Inside Wallpaper Engine the
 visualizer reacts to your system audio. Its settings (colour theme and
-colour, audio sensitivity, number of bars, mirroring, spin speed, glow strength,
+colour, audio sensitivity, automatic level, number of bars, mirroring, peak caps, spin speed, glow strength,
 pulse on the beat, breathe when silent, particles, camera height) are defined in
 `wallpaper/project.json`. In a normal browser, click anywhere to
 start the microphone.

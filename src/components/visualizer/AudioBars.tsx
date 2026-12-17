@@ -11,12 +11,20 @@ interface AudioBarsProps {
   barCount?: number;
   /** Both halves show the whole spectrum; off spreads it once round the ring. */
   mirror?: boolean;
+  /** A small cap above each bar marks its recent peak, then falls. */
+  peakCaps?: boolean;
 }
 
 const RADIUS = 4;
 const MAX_BAR_WIDTH = 0.22;
 const MIN_HEIGHT = 0.15;
 const MAX_HEIGHT = 3.2;
+// Peak caps: thickness, gap above the bar, how long a cap hangs at its peak
+// (seconds), and how fast it then falls (height units per second squared).
+const CAP_HEIGHT = 0.06;
+const CAP_GAP = 0.1;
+const CAP_HOLD = 0.35;
+const CAP_GRAVITY = 1.4;
 
 /**
  * Bars stand upright around the ring and grow upward. The ring is mirrored:
@@ -24,15 +32,31 @@ const MAX_HEIGHT = 3.2;
  * front and highs where they meet at the back, so the shape is symmetric.
  *
  * In silence (dynamics.idle) a slow wave breathes around the ring in dimmed colour.
+ *
+ * Peak caps hang at each bar's recent peak, then fall, speeding up as they go.
  */
-export const AudioBars = ({ frequencyData, dynamics, theme, barCount = 64, mirror = true }: AudioBarsProps) => {
+export const AudioBars = ({
+  frequencyData,
+  dynamics,
+  theme,
+  barCount = 64,
+  mirror = true,
+  peakCaps = true,
+}: AudioBarsProps) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const capsRef = useRef<THREE.InstancedMesh>(null);
+  // Per bar: peak value (0..1), hold time left, and falling speed.
+  const peaks = useMemo(() => new Float32Array(barCount), [barCount]);
+  const holds = useMemo(() => new Float32Array(barCount), [barCount]);
+  const speeds = useMemo(() => new Float32Array(barCount), [barCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tempColor = useMemo(() => new THREE.Color(), []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const mesh = meshRef.current;
+    const caps = capsRef.current;
     if (!mesh) return;
+    const dt = Math.min(delta, 0.1);
 
     const span = mirror ? barCount / 2 : barCount;
     const binsPerBar = frequencyData.length / span;
@@ -71,17 +95,51 @@ export const AudioBars = ({ frequencyData, dynamics, theme, barCount = 64, mirro
       // Dimmer while idle, so a silent desktop is calm.
       themeColor(theme, normalizedValue, 0.5 - idle * (0.22 - breath * 0.08), tempColor);
       mesh.setColorAt(i, tempColor);
+
+      // Caps are updated even while hidden, so their colours are set up from the start.
+      if (!caps) continue;
+
+      // Cap: jump up with the bar, hang for a moment, then fall faster and faster.
+      if (normalizedValue >= peaks[i]) {
+        peaks[i] = normalizedValue;
+        holds[i] = CAP_HOLD;
+        speeds[i] = 0;
+      } else if (holds[i] > 0) {
+        holds[i] -= dt;
+      } else {
+        speeds[i] += CAP_GRAVITY * dt;
+        peaks[i] = Math.max(normalizedValue, peaks[i] - speeds[i] * dt);
+      }
+
+      const capY = MIN_HEIGHT + peaks[i] * MAX_HEIGHT + idleHeight + CAP_GAP + CAP_HEIGHT / 2;
+      dummy.position.set(Math.cos(angle) * RADIUS, capY, Math.sin(angle) * RADIUS);
+      dummy.scale.set(barWidth, CAP_HEIGHT, barWidth);
+      dummy.updateMatrix();
+      caps.setMatrixAt(i, dummy.matrix);
+      // A little brighter than the bars, in the colour of the peak it marks.
+      themeColor(theme, peaks[i], 0.68 - idle * 0.3, tempColor);
+      caps.setColorAt(i, tempColor);
     }
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (caps) {
+      caps.instanceMatrix.needsUpdate = true;
+      if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
+    }
   });
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, barCount]}>
-      <boxGeometry args={[1, 1, 1]} />
-      {/* Unlit so each bar shows its full instance colour; bloom makes it glow. */}
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
+    <group>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, barCount]}>
+        <boxGeometry args={[1, 1, 1]} />
+        {/* Unlit so each bar shows its full instance colour; bloom makes it glow. */}
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={capsRef} args={[undefined, undefined, barCount]} visible={peakCaps}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+    </group>
   );
 };
