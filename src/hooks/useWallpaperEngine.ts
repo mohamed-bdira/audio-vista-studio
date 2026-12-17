@@ -31,7 +31,6 @@ declare global {
 }
 
 export interface WallpaperSettings {
-  showTitle: boolean;
   sensitivity: number;
 }
 
@@ -47,7 +46,6 @@ export const useWallpaperEngine = () => {
   const [active, setActive] = useState(isWallpaperEngine);
   const [frequencyData, setFrequencyData] = useState(() => new Uint8Array(BIN_COUNT));
   const [settings, setSettings] = useState<WallpaperSettings>({
-    showTitle: true,
     sensitivity: 1.2,
   });
 
@@ -61,12 +59,9 @@ export const useWallpaperEngine = () => {
   useEffect(() => {
     window.wallpaperPropertyListener = {
       applyUserProperties: (props) => {
-        setSettings((prev) => ({
-          showTitle:
-            props.showtitle !== undefined ? Boolean(props.showtitle.value) : prev.showTitle,
-          sensitivity:
-            props.sensitivity !== undefined ? Number(props.sensitivity.value) : prev.sensitivity,
-        }));
+        if (props.sensitivity !== undefined) {
+          setSettings({ sensitivity: Number(props.sensitivity.value) });
+        }
       },
     };
   }, []);

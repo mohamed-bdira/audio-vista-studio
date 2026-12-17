@@ -6,12 +6,6 @@
   "general": {
     "supportsaudioprocessing": true,
     "properties": {
-      "showtitle": {
-        "order": 100,
-        "text": "Show title",
-        "type": "bool",
-        "value": true
-      },
       "sensitivity": {
         "order": 101,
         "text": "Audio sensitivity",

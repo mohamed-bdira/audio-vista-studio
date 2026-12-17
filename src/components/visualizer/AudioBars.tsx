@@ -16,7 +16,6 @@ const getFrequencyHue = (intensity: number): number => {
 export const AudioBars = ({ frequencyData, barCount = 32 }: AudioBarsProps) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const colorArray = useMemo(() => new Float32Array(barCount * 3), [barCount]);
   const tempColor = useMemo(() => new THREE.Color(), []);
 
   useFrame(() => {
@@ -46,9 +45,7 @@ export const AudioBars = ({ frequencyData, barCount = 32 }: AudioBarsProps) => {
       // Dynamic color based on frequency intensity
       const hue = getFrequencyHue(normalizedValue);
       tempColor.setHSL(hue, 1, 0.5 + normalizedValue * 0.2);
-      colorArray[i * 3] = tempColor.r;
-      colorArray[i * 3 + 1] = tempColor.g;
-      colorArray[i * 3 + 2] = tempColor.b;
+      meshRef.current.setColorAt(i, tempColor);
     }
 
     meshRef.current.instanceMatrix.needsUpdate = true;
@@ -62,18 +59,8 @@ export const AudioBars = ({ frequencyData, barCount = 32 }: AudioBarsProps) => {
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, barCount]}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial
-        toneMapped={false}
-        vertexColors
-        emissive="#ffffff"
-        emissiveIntensity={0.3}
-        metalness={0.8}
-        roughness={0.2}
-      />
-      <instancedBufferAttribute
-        attach="instanceColor"
-        args={[colorArray, 3]}
-      />
+      {/* Unlit so each bar shows its full instance colour, like a neon light. */}
+      <meshBasicMaterial toneMapped={false} />
     </instancedMesh>
   );
 };
