@@ -21,6 +21,11 @@ export interface VisualSettings {
   particleCount: number;
   /** 1..10, how high the camera sits above the floor. */
   cameraHeight: number;
+  /**
+   * battery: below screen resolution, at most 30 frames a second.
+   * balanced: the screen's own resolution. sharp: up to twice that.
+   */
+  quality: 'battery' | 'balanced' | 'sharp';
   beatPulse: boolean;
   idleBreathing: boolean;
 }
@@ -35,6 +40,7 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   glow: 5,
   particleCount: 400,
   cameraHeight: 5,
+  quality: 'balanced',
   beatPulse: true,
   idleBreathing: true,
 };

@@ -5,6 +5,8 @@ import { AudioBars } from './AudioBars';
 import { ParticleRing } from './ParticleRing';
 import { CentralOrb } from './CentralOrb';
 import { BeatRing } from './BeatRing';
+import { FrameDriver } from './FrameDriver';
+import { SpinClock } from './SpinClock';
 import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { DEFAULT_VISUAL_SETTINGS, toColorTheme, type VisualSettings } from './visualSettings';
 import { Suspense, useMemo } from 'react';
@@ -12,20 +14,45 @@ import { Suspense, useMemo } from 'react';
 interface Scene3DProps {
   frequencyData: Uint8Array;
   settings?: VisualSettings;
+  /** Stop drawing entirely, e.g. while a full-screen game covers the desktop. */
+  paused?: boolean;
+  /** Wallpaper Engine's frame-rate limit, 0 for none. */
+  fpsLimit?: number;
 }
 
-export const Scene3D = ({ frequencyData, settings = DEFAULT_VISUAL_SETTINGS }: Scene3DProps) => {
+// Resolution per quality level, as a multiple of the screen's own pixels.
+const QUALITY_DPR: Record<VisualSettings['quality'], number | [number, number]> = {
+  battery: 0.75,
+  balanced: 1,
+  sharp: [1, 2],
+};
+const BATTERY_FPS = 30;
+
+/** The lower of two frame-rate limits, where 0 means no limit. */
+const lowerLimit = (a: number, b: number) => (a > 0 && b > 0 ? Math.min(a, b) : a || b);
+
+export const Scene3D = ({
+  frequencyData,
+  settings = DEFAULT_VISUAL_SETTINGS,
+  paused = false,
+  fpsLimit = 0,
+}: Scene3DProps) => {
   const dynamics = useAudioDynamics(settings.beatPulse, settings.idleBreathing);
   const [r, g, b] = settings.color;
   const theme = useMemo(() => toColorTheme(settings.theme, r, g, b), [settings.theme, r, g, b]);
 
   return (
-    <Canvas className="w-full h-full" dpr={[1, 2]}>
+    <Canvas className="w-full h-full" dpr={QUALITY_DPR[settings.quality]} frameloop="never">
+      <FrameDriver
+        fps={lowerLimit(fpsLimit, settings.quality === 'battery' ? BATTERY_FPS : 0)}
+        paused={paused}
+      />
       {/* First, so beat and silence are worked out before anything reads them. */}
       <AudioDynamicsUpdater dynamics={dynamics} frequencyData={frequencyData} />
 
       <PerspectiveCamera makeDefault position={[0, settings.cameraHeight, 10]} fov={60} />
       <OrbitControls
+        makeDefault
         enablePan={false}
         enableZoom={true}
         minDistance={5}
@@ -33,6 +60,7 @@ export const Scene3D = ({ frequencyData, settings = DEFAULT_VISUAL_SETTINGS }: S
         autoRotate={settings.spinSpeed > 0}
         autoRotateSpeed={settings.spinSpeed / 6}
       />
+      <SpinClock speed={settings.spinSpeed / 6} />
 
       <Suspense fallback={null}>
         {/* Lighting */}

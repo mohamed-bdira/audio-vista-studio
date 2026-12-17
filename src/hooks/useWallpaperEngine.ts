@@ -26,6 +26,10 @@ interface WEUserProperty<T> {
 
 interface WEPropertyListener {
   applyUserProperties?: (props: Record<string, WEUserProperty<unknown>>) => void;
+  /** Wallpaper Engine's own settings; `fps` is its frame-rate limit (0: none). */
+  applyGeneralProperties?: (props: { fps?: number }) => void;
+  /** Sent when Wallpaper Engine pauses the wallpaper, e.g. under a full-screen game. */
+  setPaused?: (paused: boolean) => void;
 }
 
 declare global {
@@ -77,6 +81,12 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
   glow: num(props, 'glow', prev.glow),
   particleCount: Math.round(num(props, 'particles', prev.particleCount)),
   cameraHeight: num(props, 'cameraheight', prev.cameraHeight),
+  quality:
+    props.quality !== undefined
+      ? props.quality.value === 'battery' || props.quality.value === 'sharp'
+        ? props.quality.value
+        : 'balanced'
+      : prev.quality,
   beatPulse: bool(props, 'beatpulse', prev.beatPulse),
   idleBreathing: bool(props, 'idlebreathing', prev.idleBreathing),
 });
@@ -99,6 +109,10 @@ export const isWallpaperEngine = () =>
 export const useWallpaperEngine = () => {
   const [active, setActive] = useState(isWallpaperEngine);
   const frequencyData = useRef(new Uint8Array(BIN_COUNT)).current;
+  const [paused, setPaused] = useState(false);
+  // Wallpaper Engine's frame-rate limit. It only tells web wallpapers the
+  // number; the scene has to keep to it itself. 0 means no limit.
+  const [fpsLimit, setFpsLimit] = useState(0);
   const [settings, setSettings] = useState<WallpaperSettings>({
     ...DEFAULT_VISUAL_SETTINGS,
     sensitivity: 1.2,
@@ -119,6 +133,12 @@ export const useWallpaperEngine = () => {
   useEffect(() => {
     window.wallpaperPropertyListener = {
       applyUserProperties: (props) => setSettings((prev) => applyProps(prev, props)),
+      applyGeneralProperties: (props) => {
+        if (props.fps !== undefined && Number.isFinite(Number(props.fps))) {
+          setFpsLimit(Math.max(0, Number(props.fps)));
+        }
+      },
+      setPaused: (isPaused) => setPaused(Boolean(isPaused)),
     };
   }, []);
 
@@ -191,5 +211,5 @@ export const useWallpaperEngine = () => {
     return () => cancelAnimationFrame(frame);
   }, [active, frequencyData]);
 
-  return { active, frequencyData, settings };
+  return { active, frequencyData, settings, paused, fpsLimit };
 };

@@ -51,6 +51,8 @@ export const AudioVisualizer = () => {
   const [r, g, b] = settings.color;
   const theme = useMemo(() => toColorTheme(settings.theme, r, g, b), [settings.theme, r, g, b]);
   useEffect(() => {
+    // Paused: leave the glow as it is and stop updating it.
+    if (wallpaper.paused) return;
     let frame: number;
     const tick = () => {
       if (glowRef.current) glowRef.current.style.background = glowBackground(frequencyData, theme);
@@ -58,14 +60,19 @@ export const AudioVisualizer = () => {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [frequencyData, theme]);
+  }, [frequencyData, theme, wallpaper.paused]);
 
   return (
     <div className="relative w-full h-screen bg-background overflow-hidden">
       <div ref={glowRef} className="absolute inset-0 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-card/50" />
       <div className="absolute inset-0">
-        <Scene3D frequencyData={frequencyData} settings={settings} />
+        <Scene3D
+          frequencyData={frequencyData}
+          settings={settings}
+          paused={wallpaper.paused}
+          fpsLimit={wallpaper.fpsLimit}
+        />
       </div>
     </div>
   );

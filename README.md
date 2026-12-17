@@ -63,8 +63,10 @@ This writes `dist-wallpaper/` with a self-contained `index.html` and `project.js
 **Create Wallpaper**, and pick `dist-wallpaper/index.html`. Inside Wallpaper Engine the
 visualizer reacts to your system audio. Its settings (colour theme and
 colour, audio sensitivity, automatic level, number of bars, mirroring, peak caps, spin speed, glow strength,
-pulse on the beat, breathe when silent, particles, camera height) are defined in
-`wallpaper/project.json`. In a normal browser, click anywhere to
+pulse on the beat, breathe when silent, particles, camera height, quality) are
+defined in `wallpaper/project.json`. The wallpaper keeps to Wallpaper Engine's FPS
+limit and stops drawing whenever Wallpaper Engine pauses it (set when that happens
+in Wallpaper Engine's Performance settings). In a normal browser, click anywhere to
 start the microphone.
 
 ## What technologies are used for this project?

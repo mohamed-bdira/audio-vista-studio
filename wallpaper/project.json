@@ -116,6 +116,26 @@
         "max": 10,
         "fraction": false,
         "value": 5
+      },
+      "quality": {
+        "order": 150,
+        "text": "Quality",
+        "type": "combo",
+        "value": "balanced",
+        "options": [
+          {
+            "label": "Battery saver",
+            "value": "battery"
+          },
+          {
+            "label": "Balanced",
+            "value": "balanced"
+          },
+          {
+            "label": "Sharpest",
+            "value": "sharp"
+          }
+        ]
       }
     }
   }
