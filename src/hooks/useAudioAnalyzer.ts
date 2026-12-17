@@ -4,8 +4,8 @@ import { useRef, useCallback, useEffect } from 'react';
  * Microphone input for the browser version (Wallpaper Engine supplies its
  * own audio instead, see useWallpaperEngine).
  *
- * `frequencyData` is one array that is filled in place every frame. It never
- * triggers a React re-render: the 3D scene reads it inside useFrame.
+ * `frequencyData` is one array, filled in place by `step` once per frame. It
+ * never triggers a React re-render: the 3D scene reads it inside useFrame.
  */
 export const useAudioAnalyzer = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -34,18 +34,12 @@ export const useAudioAnalyzer = () => {
     }
   }, []);
 
-  useEffect(() => {
-    let frame: number;
-    const tick = () => {
-      analyzerRef.current?.getByteFrequencyData(frequencyData);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      audioContextRef.current?.close();
-    };
+  // Called by the scene once per frame it draws.
+  const step = useCallback(() => {
+    analyzerRef.current?.getByteFrequencyData(frequencyData);
   }, [frequencyData]);
 
-  return { frequencyData, startMicrophone };
+  useEffect(() => () => void audioContextRef.current?.close(), []);
+
+  return { frequencyData, step, startMicrophone };
 };

@@ -16,12 +16,18 @@ export const FrameDriver = ({ fps, paused }: { fps: number; paused: boolean }) =
   useEffect(() => {
     if (paused) return;
     const interval = fps > 0 ? 1000 / fps : 0;
-    let last = 0;
+    // When the next frame is due. Frames are due on a fixed timeline, not
+    // counted from when the last one happened to be drawn: the screen only
+    // offers whole refreshes, so counting from the last one would lose the
+    // remainder every time (a 60 limit on a 75 Hz screen gave 37 fps).
+    let due = 0;
     let frame: number;
     const tick = (now: number) => {
       // A little slack, so a 60 limit on a 60 Hz screen doesn't drop frames.
-      if (now - last >= interval - 2) {
-        last = now;
+      if (now >= due - 2) {
+        // Next one an interval later, unless we have fallen far behind (a
+        // slow frame, or the tab was hidden): then start afresh from now.
+        due = now - due > interval ? now + interval : due + interval;
         // With frameloop "never", the scene's clock runs on this timestamp, in seconds.
         advance(now / 1000, true);
       }

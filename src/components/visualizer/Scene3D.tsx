@@ -8,12 +8,15 @@ import { BeatRing } from './BeatRing';
 import { FrameDriver } from './FrameDriver';
 import { SpinClock } from './SpinClock';
 import { Floor } from './Floor';
+import { Backdrop } from './Backdrop';
 import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { DEFAULT_VISUAL_SETTINGS, toColorTheme, type VisualSettings } from './visualSettings';
 import { Suspense, useMemo } from 'react';
 
 interface Scene3DProps {
   frequencyData: Uint8Array;
+  /** Brings frequencyData up to date; called once per frame drawn. */
+  updateAudio?: (delta: number) => void;
   settings?: VisualSettings;
   /** Stop drawing entirely, e.g. while a full-screen game covers the desktop. */
   paused?: boolean;
@@ -27,6 +30,14 @@ const QUALITY_DPR: Record<VisualSettings['quality'], number | [number, number]> 
   balanced: 1,
   sharp: [1, 2],
 };
+// Smoothing of edges inside the glow pass, in samples per pixel. It is the
+// glow's biggest single cost (8 was the library's default), and when glow is
+// on it is the only edge smoothing, since the scene is drawn into the glow pass.
+const QUALITY_GLOW_SAMPLES: Record<VisualSettings['quality'], number> = {
+  battery: 0,
+  balanced: 4,
+  sharp: 8,
+};
 const BATTERY_FPS = 30;
 // The orb floats at mid-height among the bars, clear of the floor.
 const ORB_HEIGHT = 1.3;
@@ -36,6 +47,7 @@ const lowerLimit = (a: number, b: number) => (a > 0 && b > 0 ? Math.min(a, b) : 
 
 export const Scene3D = ({
   frequencyData,
+  updateAudio,
   settings = DEFAULT_VISUAL_SETTINGS,
   paused = false,
   fpsLimit = 0,
@@ -45,15 +57,27 @@ export const Scene3D = ({
   const theme = useMemo(() => toColorTheme(settings.theme, r, g, b), [settings.theme, r, g, b]);
   // Reflections draw the bars and orb twice, so Battery saver goes without.
   const reflections = settings.quality !== 'battery';
+  const glow = settings.glow > 0;
 
   return (
-    <Canvas className="w-full h-full" dpr={QUALITY_DPR[settings.quality]} frameloop="never">
+    <Canvas
+      // With glow on, the scene is drawn into the glow pass, which smooths its
+      // own edges, so the page's smoothing would be wasted work. That can only
+      // be chosen when the canvas is made, hence a new canvas when glow turns on or off.
+      key={glow ? 'glow' : 'plain'}
+      className="w-full h-full"
+      dpr={QUALITY_DPR[settings.quality]}
+      frameloop="never"
+      // Opaque: the backdrop covers it, so the page needn't blend it over anything.
+      gl={{ alpha: false, antialias: !glow }}
+    >
       <FrameDriver
         fps={lowerLimit(fpsLimit, settings.quality === 'battery' ? BATTERY_FPS : 0)}
         paused={paused}
       />
       {/* First, so beat and silence are worked out before anything reads them. */}
-      <AudioDynamicsUpdater dynamics={dynamics} frequencyData={frequencyData} />
+      <AudioDynamicsUpdater dynamics={dynamics} frequencyData={frequencyData} updateAudio={updateAudio} />
+      <Backdrop frequencyData={frequencyData} theme={theme} />
 
       <PerspectiveCamera makeDefault position={[0, settings.cameraHeight, 10]} fov={60} />
       <OrbitControls
@@ -74,10 +98,16 @@ export const Scene3D = ({
         <pointLight position={[-10, -10, -10]} intensity={0.5} color="#ff00ff" />
         <pointLight position={[0, 5, 0]} intensity={0.8} color="#8800ff" />
 
-        {/* Visualizer components. A new count rebuilds the part (key). */}
-        <group position={[0, ORB_HEIGHT, 0]}>
-          <CentralOrb frequencyData={frequencyData} dynamics={dynamics} theme={theme} />
-        </group>
+        {/* Visualizer components. A new count rebuilds the part (key).
+            With reflections, the orb and bars also draw themselves upside
+            down under the see-through floor. */}
+        <CentralOrb
+          frequencyData={frequencyData}
+          dynamics={dynamics}
+          theme={theme}
+          height={ORB_HEIGHT}
+          reflection={reflections}
+        />
         <AudioBars
           key={`bars-${settings.barCount}`}
           frequencyData={frequencyData}
@@ -87,27 +117,8 @@ export const Scene3D = ({
           mirror={settings.mirror}
           peakCaps={settings.peakCaps}
           bassFocus={settings.bassFocus}
+          reflection={reflections}
         />
-
-        {/* Reflection: the bars and orb again, upside down under the see-through
-            floor. Same inputs, so the copy moves exactly with the originals. */}
-        {reflections && (
-          <group scale={[1, -1, 1]}>
-            <group position={[0, ORB_HEIGHT, 0]}>
-              <CentralOrb frequencyData={frequencyData} dynamics={dynamics} theme={theme} />
-            </group>
-            <AudioBars
-              key={`reflected-bars-${settings.barCount}`}
-              frequencyData={frequencyData}
-              dynamics={dynamics}
-              theme={theme}
-              barCount={settings.barCount}
-              mirror={settings.mirror}
-              peakCaps={settings.peakCaps}
-              bassFocus={settings.bassFocus}
-            />
-          </group>
-        )}
         <BeatRing dynamics={dynamics} theme={theme} />
         {settings.particleCount > 0 && (
           <ParticleRing
@@ -119,12 +130,12 @@ export const Scene3D = ({
         )}
 
         {/* Soft round floor, see-through where there is a reflection under it. */}
-        <Floor seeThrough={reflections} glow={settings.glow > 0} />
+        <Floor seeThrough={reflections} glow={glow} />
       </Suspense>
 
       {/* Bloom: bright colours bleed light, so bars, orb and particles glow like neon. */}
-      {settings.glow > 0 && (
-        <EffectComposer>
+      {glow && (
+        <EffectComposer multisampling={QUALITY_GLOW_SAMPLES[settings.quality]}>
           <Bloom
             mipmapBlur
             luminanceThreshold={0.35}

@@ -94,14 +94,22 @@ export const updateAudioDynamics = (
   d.breath = 0.5 - 0.5 * Math.cos((time * Math.PI * 2) / BREATH_PERIOD);
 };
 
-/** Mount first inside the Canvas so it updates before the parts that read it. */
+/**
+ * Mount first inside the Canvas so it updates before the parts that read it.
+ * Each frame: bring the audio up to date, then work out beat and silence.
+ */
 export const AudioDynamicsUpdater = ({
   dynamics,
   frequencyData,
+  updateAudio,
 }: {
   dynamics: AudioDynamics;
   frequencyData: Uint8Array;
+  updateAudio?: (delta: number) => void;
 }) => {
-  useFrame(({ clock }, delta) => updateAudioDynamics(dynamics, frequencyData, delta, clock.getElapsedTime()));
+  useFrame(({ clock }, delta) => {
+    updateAudio?.(delta);
+    updateAudioDynamics(dynamics, frequencyData, delta, clock.getElapsedTime());
+  });
   return null;
 };

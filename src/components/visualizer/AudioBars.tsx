@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AudioDynamics } from './audioDynamics';
@@ -15,6 +15,8 @@ interface AudioBarsProps {
   peakCaps?: boolean;
   /** 0..10: 0 spreads bars evenly over the frequencies; higher gives the bass more bars. */
   bassFocus?: number;
+  /** Also draw the bars upside down under the floor, as a reflection. */
+  reflection?: boolean;
 }
 
 const RADIUS = 4;
@@ -56,6 +58,9 @@ const sampleBand = (data: Uint8Array, from: number, to: number) => {
  * In silence (dynamics.idle) a slow wave breathes around the ring in dimmed colour.
  *
  * Peak caps hang at each bar's recent peak, then fall, speeding up as they go.
+ *
+ * The reflection is a second, upside-down set of bars and caps that shares
+ * their per-bar positions and colours, so it costs a draw but no extra work.
  */
 export const AudioBars = ({
   frequencyData,
@@ -65,9 +70,44 @@ export const AudioBars = ({
   mirror = true,
   peakCaps = true,
   bassFocus = 5,
+  reflection = false,
 }: AudioBarsProps) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const capsRef = useRef<THREE.InstancedMesh>(null);
+  const reflectedMeshRef = useRef<THREE.InstancedMesh>(null);
+  const reflectedCapsRef = useRef<THREE.InstancedMesh>(null);
+
+  // Per-bar positions and colours, shared by the bars and their reflection.
+  const buffers = useMemo(() => {
+    const make = (size: number) =>
+      new THREE.InstancedBufferAttribute(new Float32Array(barCount * size), size).setUsage(
+        THREE.DynamicDrawUsage,
+      );
+    return { barMatrix: make(16), barColor: make(3), capMatrix: make(16), capColor: make(3) };
+  }, [barCount]);
+  useLayoutEffect(() => {
+    const share = (mesh: THREE.InstancedMesh | null, matrix: THREE.InstancedBufferAttribute, color: THREE.InstancedBufferAttribute) => {
+      if (!mesh) return;
+      mesh.instanceMatrix = matrix;
+      mesh.instanceColor = color;
+    };
+    share(meshRef.current, buffers.barMatrix, buffers.barColor);
+    share(reflectedMeshRef.current, buffers.barMatrix, buffers.barColor);
+    share(capsRef.current, buffers.capMatrix, buffers.capColor);
+    share(reflectedCapsRef.current, buffers.capMatrix, buffers.capColor);
+  }, [buffers, reflection]);
+
+  // Where each bar's share of the spectrum starts and ends, in fractional
+  // bins, on the bass-weighted curve: position t (0..1) maps to bin t^curve,
+  // so a curve above 1 gives the bass more bars.
+  const span = mirror ? barCount / 2 : barCount;
+  const bandEdges = useMemo(() => {
+    const curve = 1 + bassFocus * 0.12;
+    const edges = new Float32Array(span + 1);
+    for (let k = 0; k <= span; k++) edges[k] = Math.pow(k / span, curve) * frequencyData.length;
+    return edges;
+  }, [span, bassFocus, frequencyData.length]);
+
   // Per bar: peak value (0..1), hold time left, and falling speed.
   const peaks = useMemo(() => new Float32Array(barCount), [barCount]);
   const holds = useMemo(() => new Float32Array(barCount), [barCount]);
@@ -81,10 +121,6 @@ export const AudioBars = ({
     if (!mesh) return;
     const dt = Math.min(delta, 0.1);
 
-    const span = mirror ? barCount / 2 : barCount;
-    const bins = frequencyData.length;
-    // Bar position t (0..1) maps to bin t^curve: a curve above 1 gives the bass more bars.
-    const curve = 1 + bassFocus * 0.12;
     const angleStep = (Math.PI * 2) / barCount;
     // Narrower bars when there are many, so gaps stay between them.
     const barWidth = Math.min(MAX_BAR_WIDTH, RADIUS * angleStep * 0.6);
@@ -95,10 +131,7 @@ export const AudioBars = ({
       // Mirror: bar i and bar (barCount - 1 - i) show the same frequencies.
       const k = !mirror || i < span ? i : barCount - 1 - i;
 
-      // This bar's share of the spectrum, on the bass-weighted curve.
-      const from = Math.pow(k / span, curve) * bins;
-      const to = Math.pow((k + 1) / span, curve) * bins;
-      const normalizedValue = sampleBand(frequencyData, from, to);
+      const normalizedValue = sampleBand(frequencyData, bandEdges[k], bandEdges[k + 1]);
 
       // Start at the front (+z, towards the camera) so the bass sits there.
       const angle = Math.PI / 2 + (i + 0.5) * angleStep;
@@ -144,25 +177,34 @@ export const AudioBars = ({
       caps.setColorAt(i, tempColor);
     }
 
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    if (caps) {
-      caps.instanceMatrix.needsUpdate = true;
-      if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
-    }
+    buffers.barMatrix.needsUpdate = true;
+    buffers.barColor.needsUpdate = true;
+    buffers.capMatrix.needsUpdate = true;
+    buffers.capColor.needsUpdate = true;
   });
+
+  // One box and one material for everything. Unlit, so each bar shows its
+  // full instance colour; bloom makes it glow.
+  const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
+  // The bars grow, so the outline the renderer measures once would go stale:
+  // never skip them as off-screen (they are always in view anyway).
+  const set = (barsRef: typeof meshRef, capsRef_: typeof capsRef) => (
+    <>
+      <instancedMesh ref={barsRef} args={[geometry, material, barCount]} frustumCulled={false} />
+      <instancedMesh
+        ref={capsRef_}
+        args={[geometry, material, barCount]}
+        visible={peakCaps}
+        frustumCulled={false}
+      />
+    </>
+  );
 
   return (
     <group>
-      <instancedMesh ref={meshRef} args={[undefined, undefined, barCount]}>
-        <boxGeometry args={[1, 1, 1]} />
-        {/* Unlit so each bar shows its full instance colour; bloom makes it glow. */}
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
-      <instancedMesh ref={capsRef} args={[undefined, undefined, barCount]} visible={peakCaps}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
+      {set(meshRef, capsRef)}
+      {reflection && <group scale={[1, -1, 1]}>{set(reflectedMeshRef, reflectedCapsRef)}</group>}
     </group>
   );
 };

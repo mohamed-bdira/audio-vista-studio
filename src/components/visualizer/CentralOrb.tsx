@@ -8,11 +8,18 @@ interface CentralOrbProps {
   frequencyData: Uint8Array;
   dynamics: AudioDynamics;
   theme: ColorTheme;
+  /** Height of the orb's centre above the floor. */
+  height: number;
+  /** Also draw it upside down under the floor, as a reflection. */
+  reflection?: boolean;
 }
 
-export const CentralOrb = ({ frequencyData, dynamics, theme }: CentralOrbProps) => {
+export const CentralOrb = ({ frequencyData, dynamics, theme, height, reflection = false }: CentralOrbProps) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const glowRef = useRef<THREE.Mesh>(null);
+  const reflectedMeshRef = useRef<THREE.Mesh>(null);
+  const reflectedGlowRef = useRef<THREE.Mesh>(null);
+  const color = useMemo(() => new THREE.Color(), []);
   const innerMaterial = useMemo(() => new THREE.MeshStandardMaterial({
     color: new THREE.Color().setHSL(0.66, 1, 0.5),
     emissive: new THREE.Color().setHSL(0.66, 1, 0.5),
@@ -41,7 +48,8 @@ export const CentralOrb = ({ frequencyData, dynamics, theme }: CentralOrbProps) 
     const bassAvg = bassSum / bassRange / 255;
     
     // Overall average
-    const sum = frequencyData.reduce((a, b) => a + b, 0);
+    let sum = 0;
+    for (let i = 0; i < frequencyData.length; i++) sum += frequencyData[i];
     const avg = sum / frequencyData.length / 255;
     
     const { pulse, idle, breath } = dynamics;
@@ -54,29 +62,41 @@ export const CentralOrb = ({ frequencyData, dynamics, theme }: CentralOrbProps) 
     meshRef.current.rotation.x = time * 0.3;
     
     glowRef.current.scale.setScalar(scale * 1.5);
+    // The reflection copies the same motion.
+    reflectedMeshRef.current?.scale.copy(meshRef.current.scale);
+    reflectedMeshRef.current?.rotation.copy(meshRef.current.rotation);
+    reflectedGlowRef.current?.scale.copy(glowRef.current.scale);
     
     // Update color based on bass intensity - rainbow gradient
-    const color = themeColor(theme, bassAvg, 0.5, new THREE.Color());
+    themeColor(theme, bassAvg, 0.5, color);
     
-    innerMaterial.color = color;
-    innerMaterial.emissive = color;
+    innerMaterial.color.copy(color);
+    innerMaterial.emissive.copy(color);
     innerMaterial.emissiveIntensity = (0.5 + avg + pulse * 0.8) * (1 - idle * 0.3);
     
-    glowMaterial.color = color;
+    glowMaterial.color.copy(color);
     glowMaterial.opacity = 0.15 + bassAvg * 0.2 + pulse * 0.15 + idle * breath * 0.1;
   });
 
+  const innerGeometry = useMemo(() => new THREE.IcosahedronGeometry(0.8, 2), []);
+  const glowGeometry = useMemo(() => new THREE.SphereGeometry(1, 32, 32), []);
+
   return (
-    <group>
-      {/* Inner orb */}
-      <mesh ref={meshRef} material={innerMaterial}>
-        <icosahedronGeometry args={[0.8, 2]} />
-      </mesh>
-      
-      {/* Outer glow */}
-      <mesh ref={glowRef} material={glowMaterial}>
-        <sphereGeometry args={[1, 32, 32]} />
-      </mesh>
-    </group>
+    <>
+      <group position={[0, height, 0]}>
+        {/* Inner orb */}
+        <mesh ref={meshRef} geometry={innerGeometry} material={innerMaterial} />
+        {/* Outer glow */}
+        <mesh ref={glowRef} geometry={glowGeometry} material={glowMaterial} />
+      </group>
+      {reflection && (
+        <group scale={[1, -1, 1]}>
+          <group position={[0, height, 0]}>
+            <mesh ref={reflectedMeshRef} geometry={innerGeometry} material={innerMaterial} />
+            <mesh ref={reflectedGlowRef} geometry={glowGeometry} material={glowMaterial} />
+          </group>
+        </group>
+      )}
+    </>
   );
 };

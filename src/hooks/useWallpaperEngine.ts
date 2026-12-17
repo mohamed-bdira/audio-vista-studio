@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_VISUAL_SETTINGS,
   type VisualSettings,
@@ -15,8 +15,9 @@ import { startDemoAudio } from './demoAudio';
  * ordered low to high frequency, roughly 0..1 (peaks can go above 1).
  *
  * This hook turns that into the same 64-bin Uint8Array (0-255) that the
- * existing Web Audio analyser produced. That array is filled in place every
- * frame and never triggers a React re-render: the 3D scene reads it in useFrame.
+ * existing Web Audio analyser produced. That array is filled in place by
+ * `step`, which the 3D scene calls once per frame, and never triggers a
+ * React re-render.
  */
 
 type WEAudioListener = (audioArray: number[]) => void;
@@ -223,30 +224,28 @@ export const useWallpaperEngine = () => {
     if (demo) stopDemo = startDemoAudio(onAudio);
     else window.wallpaperRegisterAudioListener?.(onAudio);
 
-    // Ease toward the latest values every frame so 30 Hz input looks smooth.
-    let frame: number;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
-      last = now;
+    return () => stopDemo?.();
+  }, [active, demo]);
+
+  /**
+   * Called by the scene once per frame it draws (so not at all while paused):
+   * ease toward the latest values, so 30 Hz input looks smooth.
+   */
+  const step = useCallback(
+    (delta: number) => {
+      const dt = Math.min(0.1, Math.max(0, delta));
       const rise = 1 - Math.exp(-dt / RISE_TIME);
       const fall = 1 - Math.exp(-dt / FALL_TIME);
       const target = targetRef.current;
       const current = currentRef.current;
       for (let i = 0; i < BIN_COUNT; i++) {
-        const step = target[i] > current[i] ? rise : fall;
-        current[i] += (target[i] - current[i]) * step;
+        const k = target[i] > current[i] ? rise : fall;
+        current[i] += (target[i] - current[i]) * k;
         frequencyData[i] = Math.round(current[i] * 255);
       }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+    },
+    [frequencyData],
+  );
 
-    return () => {
-      cancelAnimationFrame(frame);
-      stopDemo?.();
-    };
-  }, [active, demo, frequencyData]);
-
-  return { active, frequencyData, settings, paused, fpsLimit };
+  return { active, frequencyData, step, settings, paused, fpsLimit };
 };

@@ -11,7 +11,8 @@ interface ParticleRingProps {
 
 export const ParticleRing = ({ frequencyData, theme, particleCount = 500 }: ParticleRingProps) => {
   const pointsRef = useRef<THREE.Points>(null);
-  
+  const color = useMemo(() => new THREE.Color(), []);
+
   const { positions, colors, originalPositions } = useMemo(() => {
     const positions = new Float32Array(particleCount * 3);
     const colors = new Float32Array(particleCount * 3);
@@ -33,11 +34,10 @@ export const ParticleRing = ({ frequencyData, theme, particleCount = 500 }: Part
       originalPositions[i * 3 + 2] = z;
       
       // Start with blue
-      const color = new THREE.Color();
-      color.setHSL(0.66, 1, 0.6);
-      colors[i * 3] = color.r;
-      colors[i * 3 + 1] = color.g;
-      colors[i * 3 + 2] = color.b;
+      const blue = new THREE.Color().setHSL(0.66, 1, 0.6);
+      colors[i * 3] = blue.r;
+      colors[i * 3 + 1] = blue.g;
+      colors[i * 3 + 2] = blue.b;
     }
     
     return { positions, colors, originalPositions };
@@ -50,23 +50,26 @@ export const ParticleRing = ({ frequencyData, theme, particleCount = 500 }: Part
     const positionAttribute = pointsRef.current.geometry.attributes.position;
     const colorAttribute = pointsRef.current.geometry.attributes.color;
     
+    // Written straight into the arrays, reusing one colour, so nothing is
+    // allocated per particle per frame.
+    const pos = positionAttribute.array as Float32Array;
+    const col = colorAttribute.array as Float32Array;
     for (let i = 0; i < particleCount; i++) {
       const freqIndex = Math.floor((i / particleCount) * frequencyData.length);
-      const value = frequencyData[freqIndex] || 0;
-      const normalizedValue = value / 255;
-      
+      const normalizedValue = (frequencyData[freqIndex] || 0) / 255;
+
       const angle = (i / particleCount) * Math.PI * 2 + time * 0.2;
-      const baseRadius = 5;
-      const radiusOffset = normalizedValue * 2;
-      const radius = baseRadius + radiusOffset;
-      
-      positionAttribute.setX(i, Math.cos(angle) * radius);
-      positionAttribute.setY(i, originalPositions[i * 3 + 1] + normalizedValue * 1.5);
-      positionAttribute.setZ(i, Math.sin(angle) * radius);
-      
-      // Update color based on frequency - rainbow gradient
-      const color = themeColor(theme, normalizedValue, 0.4 + normalizedValue * 0.4, new THREE.Color());
-      colorAttribute.setXYZ(i, color.r, color.g, color.b);
+      const radius = 5 + normalizedValue * 2;
+
+      pos[i * 3] = Math.cos(angle) * radius;
+      pos[i * 3 + 1] = originalPositions[i * 3 + 1] + normalizedValue * 1.5;
+      pos[i * 3 + 2] = Math.sin(angle) * radius;
+
+      // Colour by loudness, in the chosen theme.
+      themeColor(theme, normalizedValue, 0.4 + normalizedValue * 0.4, color);
+      col[i * 3] = color.r;
+      col[i * 3 + 1] = color.g;
+      col[i * 3 + 2] = color.b;
     }
     
     positionAttribute.needsUpdate = true;
