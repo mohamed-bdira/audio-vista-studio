@@ -69,6 +69,25 @@ limit and stops drawing whenever Wallpaper Engine pauses it (set when that happe
 in Wallpaper Engine's Performance settings). In a normal browser, click anywhere to
 start the microphone.
 
+### Demo mode
+
+To tune the look without Wallpaper Engine or a microphone, add `?demo` to the
+address, e.g. `http://localhost:8080/?demo` with `npm run dev`, or
+`dist-wallpaper/index.html?demo`. It plays a made-up 36-second loop: an intro,
+24 seconds of kick, bass, snare and hats, then 8 seconds of silence for the idle
+breathing.
+
+Any setting can be put in the address under its `project.json` name, in demo mode
+or not:
+
+```
+?demo&theme=single&schemecolor=ff3366&barcount=96&mirror=0&spinspeed=0
+```
+
+Colours are hex without the `#` (or `r g b` from 0 to 1); switches take
+`true`/`false` or `1`/`0`. The address only sets the starting values: Wallpaper
+Engine's own settings still win inside the engine.
+
 ## What technologies are used for this project?
 
 This project is built with:
@@ -76,7 +95,7 @@ This project is built with:
 - Vite
 - TypeScript
 - React
-- shadcn-ui
+- three.js with React Three Fiber
 - Tailwind CSS
 
 ## How can I deploy this project?

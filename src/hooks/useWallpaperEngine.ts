@@ -3,6 +3,7 @@ import {
   DEFAULT_VISUAL_SETTINGS,
   type VisualSettings,
 } from '@/components/visualizer/visualSettings';
+import { startDemoAudio } from './demoAudio';
 
 /**
  * Wallpaper Engine integration.
@@ -92,6 +93,34 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
   idleBreathing: bool(props, 'idlebreathing', prev.idleBreathing),
 });
 
+const SWITCHES = new Set(['autolevel', 'mirror', 'peakcaps', 'beatpulse', 'idlebreathing']);
+
+/**
+ * Settings from the page address, with the same names as in project.json,
+ * e.g. `?demo&theme=single&schemecolor=ff3366&barcount=96`. Colours can be
+ * hex (without the #) or "r g b"; switches take true/false or 1/0.
+ */
+const urlProps = (): Props => {
+  const props: Props = {};
+  if (typeof window === 'undefined') return props;
+  new URLSearchParams(window.location.search).forEach((raw, key) => {
+    let value: unknown = raw;
+    if (raw === 'true' || raw === 'false') value = raw === 'true';
+    if (key === 'schemecolor' && /^#?[0-9a-f]{6}$/i.test(raw)) {
+      const hex = raw.replace('#', '');
+      value = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).join(' ');
+    }
+    // 1/0 for switches: Boolean('0') would be true.
+    if (SWITCHES.has(key) && (raw === '1' || raw === '0')) value = raw === '1';
+    props[key] = { value };
+  });
+  return props;
+};
+
+/** `?demo` in the address: play made-up music instead of listening. */
+export const isDemo = () =>
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
+
 const BIN_COUNT = 64;
 // Bars rise fast and fall slowly: seconds for each to close most of the gap.
 const RISE_TIME = 0.03;
@@ -108,17 +137,17 @@ export const isWallpaperEngine = () =>
   typeof window.wallpaperRegisterAudioListener === 'function';
 
 export const useWallpaperEngine = () => {
-  const [active, setActive] = useState(isWallpaperEngine);
+  // Demo mode drives the same audio path with made-up music.
+  const demo = useRef(isDemo()).current;
+  const [active, setActive] = useState(() => demo || isWallpaperEngine());
   const frequencyData = useRef(new Uint8Array(BIN_COUNT)).current;
   const [paused, setPaused] = useState(false);
   // Wallpaper Engine's frame-rate limit. It only tells web wallpapers the
   // number; the scene has to keep to it itself. 0 means no limit.
   const [fpsLimit, setFpsLimit] = useState(0);
-  const [settings, setSettings] = useState<WallpaperSettings>({
-    ...DEFAULT_VISUAL_SETTINGS,
-    sensitivity: 1.2,
-    autoLevel: true,
-  });
+  const [settings, setSettings] = useState<WallpaperSettings>(() =>
+    applyProps({ ...DEFAULT_VISUAL_SETTINGS, sensitivity: 1.2, autoLevel: true }, urlProps()),
+  );
 
   const targetRef = useRef(new Float32Array(BIN_COUNT));
   const currentRef = useRef(new Float32Array(BIN_COUNT));
@@ -159,9 +188,9 @@ export const useWallpaperEngine = () => {
   }, [active]);
 
   useEffect(() => {
-    if (!active || !window.wallpaperRegisterAudioListener) return;
+    if (!active) return;
 
-    window.wallpaperRegisterAudioListener((audio) => {
+    const onAudio = (audio: number[]) => {
       const target = targetRef.current;
       const now = performance.now();
       const dt = lastCallbackRef.current ? Math.min(0.2, (now - lastCallbackRef.current) / 1000) : 0;
@@ -188,7 +217,11 @@ export const useWallpaperEngine = () => {
       // Sensitivity is a trim on top of the automatic level.
       const gain = sensitivityRef.current * boost;
       for (let i = 0; i < BIN_COUNT; i++) target[i] = Math.min(1, target[i] * gain);
-    });
+    };
+    // Wallpaper Engine has no way to unregister; the demo does.
+    let stopDemo: (() => void) | undefined;
+    if (demo) stopDemo = startDemoAudio(onAudio);
+    else window.wallpaperRegisterAudioListener?.(onAudio);
 
     // Ease toward the latest values every frame so 30 Hz input looks smooth.
     let frame: number;
@@ -209,8 +242,11 @@ export const useWallpaperEngine = () => {
     };
     frame = requestAnimationFrame(tick);
 
-    return () => cancelAnimationFrame(frame);
-  }, [active, frequencyData]);
+    return () => {
+      cancelAnimationFrame(frame);
+      stopDemo?.();
+    };
+  }, [active, demo, frequencyData]);
 
   return { active, frequencyData, settings, paused, fpsLimit };
 };
