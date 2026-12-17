@@ -28,6 +28,8 @@ export interface VisualSettings {
    * balanced: the screen's own resolution. sharp: up to twice that.
    */
   quality: 'battery' | 'balanced' | 'sharp';
+  /** Lower the resolution while frames run slow, raise it again when there is room. */
+  autoResolution: boolean;
   beatPulse: boolean;
   idleBreathing: boolean;
 }
@@ -44,6 +46,7 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   particleCount: 400,
   cameraHeight: 5,
   quality: 'balanced',
+  autoResolution: true,
   beatPulse: true,
   idleBreathing: true,
 };

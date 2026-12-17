@@ -145,6 +145,12 @@
             "value": "sharp"
           }
         ]
+      },
+      "autoresolution": {
+        "order": 151,
+        "text": "Lower resolution when slow",
+        "type": "bool",
+        "value": true
       }
     }
   }

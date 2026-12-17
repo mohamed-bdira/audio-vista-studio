@@ -11,7 +11,8 @@ import { Floor } from './Floor';
 import { Backdrop } from './Backdrop';
 import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { DEFAULT_VISUAL_SETTINGS, toColorTheme, type VisualSettings } from './visualSettings';
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, useRef, type ElementRef } from 'react';
+import { AutoResolution } from './AutoResolution';
 
 interface Scene3DProps {
   frequencyData: Uint8Array;
@@ -25,11 +26,12 @@ interface Scene3DProps {
 }
 
 // Resolution per quality level, as a multiple of the screen's own pixels.
-const QUALITY_DPR: Record<VisualSettings['quality'], number | [number, number]> = {
-  battery: 0.75,
-  balanced: 1,
-  sharp: [1, 2],
-};
+const qualityDpr = (quality: VisualSettings['quality']) =>
+  quality === 'battery'
+    ? 0.75
+    : quality === 'sharp'
+      ? Math.min(2, Math.max(1, window.devicePixelRatio || 1))
+      : 1;
 // Smoothing of edges inside the glow pass, in samples per pixel. It is the
 // glow's biggest single cost (8 was the library's default), and when glow is
 // on it is the only edge smoothing, since the scene is drawn into the glow pass.
@@ -58,6 +60,9 @@ export const Scene3D = ({
   // Reflections draw the bars and orb twice, so Battery saver goes without.
   const reflections = settings.quality !== 'battery';
   const glow = settings.glow > 0;
+  const baseDpr = qualityDpr(settings.quality);
+  const frameLimit = lowerLimit(fpsLimit, settings.quality === 'battery' ? BATTERY_FPS : 0);
+  const composerRef = useRef<ElementRef<typeof EffectComposer>>(null);
 
   return (
     <Canvas
@@ -66,14 +71,17 @@ export const Scene3D = ({
       // be chosen when the canvas is made, hence a new canvas when glow turns on or off.
       key={glow ? 'glow' : 'plain'}
       className="w-full h-full"
-      dpr={QUALITY_DPR[settings.quality]}
+      dpr={baseDpr}
       frameloop="never"
       // Opaque: the backdrop covers it, so the page needn't blend it over anything.
       gl={{ alpha: false, antialias: !glow }}
     >
-      <FrameDriver
-        fps={lowerLimit(fpsLimit, settings.quality === 'battery' ? BATTERY_FPS : 0)}
-        paused={paused}
+      <FrameDriver fps={frameLimit} paused={paused} />
+      <AutoResolution
+        enabled={settings.autoResolution}
+        baseDpr={baseDpr}
+        fps={frameLimit}
+        composer={composerRef}
       />
       {/* First, so beat and silence are worked out before anything reads them. */}
       <AudioDynamicsUpdater dynamics={dynamics} frequencyData={frequencyData} updateAudio={updateAudio} />
@@ -135,7 +143,7 @@ export const Scene3D = ({
 
       {/* Bloom: bright colours bleed light, so bars, orb and particles glow like neon. */}
       {glow && (
-        <EffectComposer multisampling={QUALITY_GLOW_SAMPLES[settings.quality]}>
+        <EffectComposer ref={composerRef} multisampling={QUALITY_GLOW_SAMPLES[settings.quality]}>
           <Bloom
             mipmapBlur
             luminanceThreshold={0.35}

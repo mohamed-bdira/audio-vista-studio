@@ -90,11 +90,12 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
         ? props.quality.value
         : 'balanced'
       : prev.quality,
+  autoResolution: bool(props, 'autoresolution', prev.autoResolution),
   beatPulse: bool(props, 'beatpulse', prev.beatPulse),
   idleBreathing: bool(props, 'idlebreathing', prev.idleBreathing),
 });
 
-const SWITCHES = new Set(['autolevel', 'mirror', 'peakcaps', 'beatpulse', 'idlebreathing']);
+const SWITCHES = new Set(['autoresolution', 'autolevel', 'mirror', 'peakcaps', 'beatpulse', 'idlebreathing']);
 
 /**
  * Settings from the page address, with the same names as in project.json,
