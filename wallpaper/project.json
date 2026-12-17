@@ -1,0 +1,163 @@
+{
+  "title": "Audio Vista",
+  "description": "3D audio visualizer that reacts to whatever your PC is playing.",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "theme": {
+        "order": 100,
+        "text": "Colour theme",
+        "type": "combo",
+        "value": "rainbow",
+        "options": [
+          {
+            "label": "Rainbow",
+            "value": "rainbow"
+          },
+          {
+            "label": "One colour",
+            "value": "single"
+          }
+        ]
+      },
+      "schemecolor": {
+        "order": 101,
+        "text": "Colour",
+        "type": "color",
+        "value": "0.13 0.83 0.93",
+        "condition": "theme.value == 'single'"
+      },
+      "sensitivity": {
+        "order": 110,
+        "text": "Audio sensitivity",
+        "type": "slider",
+        "min": 0.5,
+        "max": 4,
+        "step": 0.1,
+        "fraction": true,
+        "precision": 1,
+        "value": 1.2
+      },
+      "autolevel": {
+        "order": 111,
+        "text": "Automatic level",
+        "type": "bool",
+        "value": true
+      },
+      "barcount": {
+        "order": 120,
+        "text": "Number of bars",
+        "type": "slider",
+        "min": 32,
+        "max": 128,
+        "step": 16,
+        "fraction": false,
+        "value": 64
+      },
+      "mirror": {
+        "order": 121,
+        "text": "Mirror left and right",
+        "type": "bool",
+        "value": true
+      },
+      "peakcaps": {
+        "order": 122,
+        "text": "Peak caps",
+        "type": "bool",
+        "value": true
+      },
+      "bassfocus": {
+        "order": 123,
+        "text": "Bass focus",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 5
+      },
+      "spinspeed": {
+        "order": 130,
+        "text": "Spin speed",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 3
+      },
+      "glow": {
+        "order": 131,
+        "text": "Glow strength",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 5
+      },
+      "beatpulse": {
+        "order": 132,
+        "text": "Pulse on the beat",
+        "type": "bool",
+        "value": true
+      },
+      "idlebreathing": {
+        "order": 133,
+        "text": "Breathe when silent",
+        "type": "bool",
+        "value": true
+      },
+      "particles": {
+        "order": 140,
+        "text": "Particles",
+        "type": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 100,
+        "fraction": false,
+        "value": 400
+      },
+      "cameraheight": {
+        "order": 141,
+        "text": "Camera height",
+        "type": "slider",
+        "min": 1,
+        "max": 10,
+        "fraction": false,
+        "value": 5
+      },
+      "quality": {
+        "order": 150,
+        "text": "Quality",
+        "type": "combo",
+        "value": "balanced",
+        "options": [
+          {
+            "label": "Battery saver",
+            "value": "battery"
+          },
+          {
+            "label": "Balanced",
+            "value": "balanced"
+          },
+          {
+            "label": "Sharpest",
+            "value": "sharp"
+          }
+        ]
+      },
+      "autoresolution": {
+        "order": 151,
+        "text": "Lower resolution when slow",
+        "type": "bool",
+        "value": true
+      },
+      "showstats": {
+        "order": 160,
+        "text": "Show performance stats",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}
