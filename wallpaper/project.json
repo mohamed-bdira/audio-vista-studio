@@ -1,0 +1,28 @@
+{
+  "title": "Audio Vista",
+  "description": "3D audio visualizer that reacts to whatever your PC is playing.",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "showtitle": {
+        "order": 100,
+        "text": "Show title",
+        "type": "bool",
+        "value": true
+      },
+      "sensitivity": {
+        "order": 101,
+        "text": "Audio sensitivity",
+        "type": "slider",
+        "min": 0.5,
+        "max": 4,
+        "step": 0.1,
+        "fraction": true,
+        "precision": 1,
+        "value": 1.2
+      }
+    }
+  }
+}

@@ -50,6 +50,20 @@ npm run dev
 - Click on "New codespace" to launch a new Codespace environment.
 - Edit files directly within the Codespace and commit and push your changes once you're done.
 
+## Wallpaper Engine
+
+Build the Steam Wallpaper Engine version with:
+
+```sh
+npm run build:wallpaper
+```
+
+This writes `dist-wallpaper/` with a self-contained `index.html` and `project.json`
+(from `wallpaper/`). In Wallpaper Engine, open the Wallpaper Editor, choose
+**Create Wallpaper**, and pick `dist-wallpaper/index.html`. Inside Wallpaper Engine the
+visualizer reacts to your system audio; the mic controls are hidden. Settings
+(title, audio sensitivity) are defined in `wallpaper/project.json`.
+
 ## What technologies are used for this project?
 
 This project is built with:

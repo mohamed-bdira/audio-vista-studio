@@ -1,5 +1,6 @@
 import { useMemo, useCallback, useState } from 'react';
 import { useAudioAnalyzer } from '@/hooks/useAudioAnalyzer';
+import { useWallpaperEngine } from '@/hooks/useWallpaperEngine';
 import { Scene3D } from './Scene3D';
 import { ControlPanel } from './ControlPanel';
 import { toast } from 'sonner';
@@ -25,8 +26,11 @@ export const AudioVisualizer = () => {
     setTimeout(() => setSpeechStatus('idle'), 2000);
   }, []);
 
+  // Inside Wallpaper Engine, audio comes from the engine, not the microphone.
+  const wallpaper = useWallpaperEngine();
+
   const {
-    frequencyData,
+    frequencyData: micFrequencyData,
     audioLevel,
     startMicrophone,
   } = useAudioAnalyzer({
@@ -35,6 +39,9 @@ export const AudioVisualizer = () => {
     onSpeechStart: handleSpeechStart,
     onSpeechEnd: handleSpeechEnd,
   });
+
+  const frequencyData = wallpaper.active ? wallpaper.frequencyData : micFrequencyData;
+  const showTitle = !wallpaper.active || wallpaper.settings.showTitle;
 
   const handleMicrophoneStart = async () => {
     const success = await startMicrophone();
@@ -109,6 +116,7 @@ export const AudioVisualizer = () => {
       </div>
 
       {/* Header */}
+      {showTitle && (
       <header className="absolute top-0 left-0 right-0 p-6 z-10 text-center">
         <h1 className="text-4xl md:text-5xl font-display font-bold text-gradient glow-text tracking-wider">
           AUDIO VISUALIZER
@@ -117,8 +125,11 @@ export const AudioVisualizer = () => {
           IMMERSIVE 3D AUDIO EXPERIENCE
         </p>
       </header>
+      )}
 
-      {/* FIXED SPEECH STATUS INDICATOR */}
+      {/* Speech status and mic controls: browser only, not in Wallpaper Engine */}
+      {!wallpaper.active && (
+      <>
       <div className="absolute top-24 left-1/2 -translate-x-1/2 z-10 pt-6">
         <div className="glass-panel px-4 py-2 flex items-center gap-4">
 
@@ -151,6 +162,8 @@ export const AudioVisualizer = () => {
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 w-full px-4">
         <ControlPanel onMicrophoneStart={handleMicrophoneStart} />
       </div>
+      </>
+      )}
 
       {/* Corners */}
       <div className="absolute top-4 left-4 w-16 h-16 border-l-2 border-t-2 border-primary/50" />
