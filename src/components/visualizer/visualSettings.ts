@@ -14,6 +14,8 @@ export interface VisualSettings {
   mirror: boolean;
   /** A small cap above each bar marks its recent peak, then falls. */
   peakCaps: boolean;
+  /** 0..10: 0 spreads bars evenly over the frequencies; higher gives the bass more bars. */
+  bassFocus: number;
   /** 0..10, 0 stops the camera turning. */
   spinSpeed: number;
   /** 0..10, 0 turns the bloom glow off. */
@@ -36,6 +38,7 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   barCount: 64,
   mirror: true,
   peakCaps: true,
+  bassFocus: 5,
   spinSpeed: 3,
   glow: 5,
   particleCount: 400,

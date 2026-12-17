@@ -7,6 +7,7 @@ import { CentralOrb } from './CentralOrb';
 import { BeatRing } from './BeatRing';
 import { FrameDriver } from './FrameDriver';
 import { SpinClock } from './SpinClock';
+import { Floor } from './Floor';
 import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { DEFAULT_VISUAL_SETTINGS, toColorTheme, type VisualSettings } from './visualSettings';
 import { Suspense, useMemo } from 'react';
@@ -27,6 +28,8 @@ const QUALITY_DPR: Record<VisualSettings['quality'], number | [number, number]> 
   sharp: [1, 2],
 };
 const BATTERY_FPS = 30;
+// The orb floats at mid-height among the bars, clear of the floor.
+const ORB_HEIGHT = 1.3;
 
 /** The lower of two frame-rate limits, where 0 means no limit. */
 const lowerLimit = (a: number, b: number) => (a > 0 && b > 0 ? Math.min(a, b) : a || b);
@@ -40,6 +43,8 @@ export const Scene3D = ({
   const dynamics = useAudioDynamics(settings.beatPulse, settings.idleBreathing);
   const [r, g, b] = settings.color;
   const theme = useMemo(() => toColorTheme(settings.theme, r, g, b), [settings.theme, r, g, b]);
+  // Reflections draw the bars and orb twice, so Battery saver goes without.
+  const reflections = settings.quality !== 'battery';
 
   return (
     <Canvas className="w-full h-full" dpr={QUALITY_DPR[settings.quality]} frameloop="never">
@@ -70,7 +75,9 @@ export const Scene3D = ({
         <pointLight position={[0, 5, 0]} intensity={0.8} color="#8800ff" />
 
         {/* Visualizer components. A new count rebuilds the part (key). */}
-        <CentralOrb frequencyData={frequencyData} dynamics={dynamics} theme={theme} />
+        <group position={[0, ORB_HEIGHT, 0]}>
+          <CentralOrb frequencyData={frequencyData} dynamics={dynamics} theme={theme} />
+        </group>
         <AudioBars
           key={`bars-${settings.barCount}`}
           frequencyData={frequencyData}
@@ -79,7 +86,28 @@ export const Scene3D = ({
           barCount={settings.barCount}
           mirror={settings.mirror}
           peakCaps={settings.peakCaps}
+          bassFocus={settings.bassFocus}
         />
+
+        {/* Reflection: the bars and orb again, upside down under the see-through
+            floor. Same inputs, so the copy moves exactly with the originals. */}
+        {reflections && (
+          <group scale={[1, -1, 1]}>
+            <group position={[0, ORB_HEIGHT, 0]}>
+              <CentralOrb frequencyData={frequencyData} dynamics={dynamics} theme={theme} />
+            </group>
+            <AudioBars
+              key={`reflected-bars-${settings.barCount}`}
+              frequencyData={frequencyData}
+              dynamics={dynamics}
+              theme={theme}
+              barCount={settings.barCount}
+              mirror={settings.mirror}
+              peakCaps={settings.peakCaps}
+              bassFocus={settings.bassFocus}
+            />
+          </group>
+        )}
         <BeatRing dynamics={dynamics} theme={theme} />
         {settings.particleCount > 0 && (
           <ParticleRing
@@ -90,17 +118,8 @@ export const Scene3D = ({
           />
         )}
 
-        {/* Ground reflection */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2, 0]}>
-          <planeGeometry args={[50, 50]} />
-          <meshStandardMaterial
-            color="#000"
-            metalness={0.9}
-            roughness={0.1}
-            transparent
-            opacity={0.5}
-          />
-        </mesh>
+        {/* Soft round floor, see-through where there is a reflection under it. */}
+        <Floor seeThrough={reflections} glow={settings.glow > 0} />
       </Suspense>
 
       {/* Bloom: bright colours bleed light, so bars, orb and particles glow like neon. */}

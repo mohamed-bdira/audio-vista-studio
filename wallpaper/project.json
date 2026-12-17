@@ -68,6 +68,15 @@
         "type": "bool",
         "value": true
       },
+      "bassfocus": {
+        "order": 123,
+        "text": "Bass focus",
+        "type": "slider",
+        "min": 0,
+        "max": 10,
+        "fraction": false,
+        "value": 5
+      },
       "spinspeed": {
         "order": 130,
         "text": "Spin speed",

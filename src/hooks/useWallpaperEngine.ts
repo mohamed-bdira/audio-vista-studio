@@ -68,6 +68,7 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
   sensitivity: num(props, 'sensitivity', prev.sensitivity),
   autoLevel: bool(props, 'autolevel', prev.autoLevel),
   peakCaps: bool(props, 'peakcaps', prev.peakCaps),
+  bassFocus: num(props, 'bassfocus', prev.bassFocus),
   theme:
     props.theme !== undefined
       ? props.theme.value === 'single'
