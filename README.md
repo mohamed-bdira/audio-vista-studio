@@ -69,7 +69,10 @@ defined in `wallpaper/project.json`. The wallpaper keeps to Wallpaper Engine's F
 limit and stops drawing whenever Wallpaper Engine pauses it (set when that happens
 in Wallpaper Engine's Performance settings). With "Lower resolution when slow" on
 (the default), it draws fewer pixels, down to half, while it can't keep up with
-the frame rate, and goes back up when it can. In a normal browser, click anywhere to
+the frame rate, and goes back up when it can. "Show performance stats" (or
+`showstats=1` in the address) puts a readout in the corner: frames per second,
+the page's own work per frame, the resolution being drawn, the frame-rate limit
+and the graphics chip in use. In a normal browser, click anywhere to
 start the microphone.
 
 ### Demo mode

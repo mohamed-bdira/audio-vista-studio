@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
+import { frameStats } from './frameStats';
 
 /**
  * Drives a Canvas set to frameloop="never": draws a frame on each display
@@ -29,12 +30,23 @@ export const FrameDriver = ({ fps, paused }: { fps: number; paused: boolean }) =
         // slow frame, or the tab was hidden): then start afresh from now.
         due = now - due > interval ? now + interval : due + interval;
         // With frameloop "never", the scene's clock runs on this timestamp, in seconds.
+        const start = performance.now();
         advance(now / 1000, true);
+        const work = performance.now() - start;
+        // For the performance readout.
+        frameStats.frames++;
+        frameStats.workMs += work;
+        frameStats.worstWorkMs = Math.max(frameStats.worstWorkMs, work);
+        if (frameStats.lastFrameAt) frameStats.worstGapMs = Math.max(frameStats.worstGapMs, now - frameStats.lastFrameAt);
+        frameStats.lastFrameAt = now;
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      frameStats.lastFrameAt = 0;
+    };
   }, [fps, paused, advance]);
 
   return null;

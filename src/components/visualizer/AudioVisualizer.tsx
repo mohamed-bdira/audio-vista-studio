@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAudioAnalyzer } from '@/hooks/useAudioAnalyzer';
 import { useWallpaperEngine } from '@/hooks/useWallpaperEngine';
 import { Scene3D } from './Scene3D';
+import { StatsOverlay } from './StatsOverlay';
 
 export const AudioVisualizer = () => {
   // Inside Wallpaper Engine (or in demo mode) audio comes from there, not the microphone.
@@ -28,7 +29,7 @@ export const AudioVisualizer = () => {
 
   // The backdrop and its glow are drawn inside the scene (see Backdrop).
   return (
-    <div className="w-full h-screen bg-background overflow-hidden">
+    <div className="relative w-full h-screen bg-background overflow-hidden">
       <Scene3D
         frequencyData={frequencyData}
         updateAudio={updateAudio}
@@ -36,6 +37,9 @@ export const AudioVisualizer = () => {
         paused={wallpaper.paused}
         fpsLimit={wallpaper.fpsLimit}
       />
+      {wallpaper.settings.showStats && (
+        <StatsOverlay fpsLimit={wallpaper.fpsLimit} autoResolution={wallpaper.settings.autoResolution} />
+      )}
     </div>
   );
 };

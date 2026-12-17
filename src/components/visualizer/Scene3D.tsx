@@ -13,6 +13,7 @@ import { AudioDynamicsUpdater, useAudioDynamics } from './audioDynamics';
 import { DEFAULT_VISUAL_SETTINGS, toColorTheme, type VisualSettings } from './visualSettings';
 import { Suspense, useMemo, useRef, type ElementRef } from 'react';
 import { AutoResolution } from './AutoResolution';
+import { StatsProbe } from './StatsOverlay';
 
 interface Scene3DProps {
   frequencyData: Uint8Array;
@@ -77,6 +78,7 @@ export const Scene3D = ({
       gl={{ alpha: false, antialias: !glow }}
     >
       <FrameDriver fps={frameLimit} paused={paused} />
+      <StatsProbe />
       <AutoResolution
         enabled={settings.autoResolution}
         baseDpr={baseDpr}

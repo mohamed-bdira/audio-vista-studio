@@ -45,6 +45,8 @@ export interface WallpaperSettings extends VisualSettings {
   sensitivity: number;
   /** Scale to the recent loudest level, so quiet and loud tracks both fill the ring. */
   autoLevel: boolean;
+  /** Show the performance readout in a corner. */
+  showStats: boolean;
 }
 
 type Props = Record<string, WEUserProperty<unknown>>;
@@ -69,6 +71,7 @@ const rgb = (props: Props, key: string, fallback: [number, number, number]) => {
 const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings => ({
   sensitivity: num(props, 'sensitivity', prev.sensitivity),
   autoLevel: bool(props, 'autolevel', prev.autoLevel),
+  showStats: bool(props, 'showstats', prev.showStats),
   peakCaps: bool(props, 'peakcaps', prev.peakCaps),
   bassFocus: num(props, 'bassfocus', prev.bassFocus),
   theme:
@@ -95,7 +98,7 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
   idleBreathing: bool(props, 'idlebreathing', prev.idleBreathing),
 });
 
-const SWITCHES = new Set(['autoresolution', 'autolevel', 'mirror', 'peakcaps', 'beatpulse', 'idlebreathing']);
+const SWITCHES = new Set(['showstats', 'autoresolution', 'autolevel', 'mirror', 'peakcaps', 'beatpulse', 'idlebreathing']);
 
 /**
  * Settings from the page address, with the same names as in project.json,
@@ -148,7 +151,7 @@ export const useWallpaperEngine = () => {
   // number; the scene has to keep to it itself. 0 means no limit.
   const [fpsLimit, setFpsLimit] = useState(0);
   const [settings, setSettings] = useState<WallpaperSettings>(() =>
-    applyProps({ ...DEFAULT_VISUAL_SETTINGS, sensitivity: 1.2, autoLevel: true }, urlProps()),
+    applyProps({ ...DEFAULT_VISUAL_SETTINGS, sensitivity: 1.2, autoLevel: true, showStats: false }, urlProps()),
   );
 
   const targetRef = useRef(new Float32Array(BIN_COUNT));

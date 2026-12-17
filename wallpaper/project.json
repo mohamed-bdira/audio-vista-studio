@@ -151,6 +151,12 @@
         "text": "Lower resolution when slow",
         "type": "bool",
         "value": true
+      },
+      "showstats": {
+        "order": 160,
+        "text": "Show performance stats",
+        "type": "bool",
+        "value": false
       }
     }
   }
