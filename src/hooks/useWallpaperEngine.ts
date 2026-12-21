@@ -82,6 +82,12 @@ const applyProps = (prev: WallpaperSettings, props: Props): WallpaperSettings =>
       : prev.theme,
   color: rgb(props, 'schemecolor', prev.color),
   barCount: Math.round(num(props, 'barcount', prev.barCount)),
+  barStyle:
+    props.barstyle !== undefined
+      ? props.barstyle.value === 'horizon'
+        ? 'horizon'
+        : 'upright'
+      : prev.barStyle,
   mirror: bool(props, 'mirror', prev.mirror),
   spinSpeed: num(props, 'spinspeed', prev.spinSpeed),
   glow: num(props, 'glow', prev.glow),

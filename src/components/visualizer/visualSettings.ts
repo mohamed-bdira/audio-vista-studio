@@ -11,6 +11,8 @@ export interface VisualSettings {
   /** The colour for the 'single' theme, as THREE-style 0..1 RGB. */
   color: [number, number, number];
   barCount: number;
+  /** upright: bars stand and grow upward. horizon: they lie flat like spokes and float up as they grow. */
+  barStyle: 'upright' | 'horizon';
   mirror: boolean;
   /** A small cap above each bar marks its recent peak, then falls. */
   peakCaps: boolean;
@@ -38,6 +40,7 @@ export const DEFAULT_VISUAL_SETTINGS: VisualSettings = {
   theme: 'rainbow',
   color: [0.13, 0.83, 0.93],
   barCount: 64,
+  barStyle: 'upright',
   mirror: true,
   peakCaps: true,
   bassFocus: 5,

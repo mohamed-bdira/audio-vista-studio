@@ -46,6 +46,22 @@
         "type": "bool",
         "value": true
       },
+      "barstyle": {
+        "order": 119,
+        "text": "Bar style",
+        "type": "combo",
+        "value": "upright",
+        "options": [
+          {
+            "label": "Upright",
+            "value": "upright"
+          },
+          {
+            "label": "Horizon (flat, like spokes)",
+            "value": "horizon"
+          }
+        ]
+      },
       "barcount": {
         "order": 120,
         "text": "Number of bars",
