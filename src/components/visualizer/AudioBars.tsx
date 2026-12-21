@@ -51,13 +51,15 @@ const sampleBand = (data: Uint8Array, from: number, to: number) => {
 };
 
 /**
- * Bars stand upright around the ring and grow upward. The ring is mirrored:
+ * Horizon style: bars lie flat around the ring, pointing at the centre like
+ * spokes; a louder bar is longer and floats higher. The ring is mirrored:
  * each half shows the whole spectrum, bass where the halves meet at the
  * front and highs where they meet at the back, so the shape is symmetric.
  *
  * In silence (dynamics.idle) a slow wave breathes around the ring in dimmed colour.
  *
- * Peak caps hang at each bar's recent peak, then fall, speeding up as they go.
+ * Peak caps mark the outer tip each bar last reached, then fall back,
+ * speeding up as they go.
  *
  * The reflection is a second, upside-down set of bars and caps that shares
  * their per-bar positions and colours, so it costs a draw but no extra work.
@@ -141,8 +143,12 @@ export const AudioBars = ({
       const idleHeight = idle * (0.15 + breath * 1.1 * wave);
       const height = MIN_HEIGHT + normalizedValue * MAX_HEIGHT + idleHeight;
 
-      dummy.position.set(Math.cos(angle) * RADIUS, height / 2, Math.sin(angle) * RADIUS);
-      dummy.rotation.set(0, -angle, 0);
+      // Horizon style: the bar lies flat, pointing at the centre like a spoke,
+      // and floats up as it grows, so loud bars are long and high.
+      const y = height / 2;
+      dummy.position.set(Math.cos(angle) * RADIUS, y, Math.sin(angle) * RADIUS);
+      dummy.lookAt(0, y, 0);
+      dummy.rotateX(Math.PI / 2);
       dummy.scale.set(barWidth, height, barWidth);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
@@ -167,8 +173,12 @@ export const AudioBars = ({
         peaks[i] = Math.max(normalizedValue, peaks[i] - speeds[i] * dt);
       }
 
-      const capY = MIN_HEIGHT + peaks[i] * MAX_HEIGHT + idleHeight + CAP_GAP + CAP_HEIGHT / 2;
-      dummy.position.set(Math.cos(angle) * RADIUS, capY, Math.sin(angle) * RADIUS);
+      // The cap marks the outer tip the bar last reached, at that bar's height.
+      const peakLength = MIN_HEIGHT + peaks[i] * MAX_HEIGHT + idleHeight;
+      const capRadius = RADIUS + peakLength / 2 + CAP_GAP + CAP_HEIGHT / 2;
+      dummy.position.set(Math.cos(angle) * capRadius, peakLength / 2, Math.sin(angle) * capRadius);
+      dummy.lookAt(0, peakLength / 2, 0);
+      dummy.rotateX(Math.PI / 2);
       dummy.scale.set(barWidth, CAP_HEIGHT, barWidth);
       dummy.updateMatrix();
       caps.setMatrixAt(i, dummy.matrix);
