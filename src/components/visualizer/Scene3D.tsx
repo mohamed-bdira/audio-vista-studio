@@ -124,6 +124,7 @@ export const Scene3D = ({
           dynamics={dynamics}
           theme={theme}
           barCount={settings.barCount}
+          barStyle={settings.barStyle}
           mirror={settings.mirror}
           peakCaps={settings.peakCaps}
           bassFocus={settings.bassFocus}

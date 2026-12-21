@@ -9,6 +9,8 @@ interface AudioBarsProps {
   dynamics: AudioDynamics;
   theme: ColorTheme;
   barCount?: number;
+  /** upright: stand and grow upward. horizon: lie flat like spokes, floating up as they grow. */
+  barStyle?: 'upright' | 'horizon';
   /** Both halves show the whole spectrum; off spreads it once round the ring. */
   mirror?: boolean;
   /** A small cap above each bar marks its recent peak, then falls. */
@@ -51,13 +53,16 @@ const sampleBand = (data: Uint8Array, from: number, to: number) => {
 };
 
 /**
- * Bars stand upright around the ring and grow upward. The ring is mirrored:
+ * Upright style: bars stand around the ring and grow upward. Horizon style:
+ * they lie flat, pointing at the centre like spokes, and a louder bar is
+ * longer and floats higher. The ring is mirrored:
  * each half shows the whole spectrum, bass where the halves meet at the
  * front and highs where they meet at the back, so the shape is symmetric.
  *
  * In silence (dynamics.idle) a slow wave breathes around the ring in dimmed colour.
  *
- * Peak caps hang at each bar's recent peak, then fall, speeding up as they go.
+ * Peak caps mark each bar's recent peak (above it when upright, at its outer
+ * tip when flat), then fall back, speeding up as they go.
  *
  * The reflection is a second, upside-down set of bars and caps that shares
  * their per-bar positions and colours, so it costs a draw but no extra work.
@@ -67,6 +72,7 @@ export const AudioBars = ({
   dynamics,
   theme,
   barCount = 64,
+  barStyle = 'upright',
   mirror = true,
   peakCaps = true,
   bassFocus = 5,
@@ -126,6 +132,7 @@ export const AudioBars = ({
     const barWidth = Math.min(MAX_BAR_WIDTH, RADIUS * angleStep * 0.6);
     const time = clock.getElapsedTime();
     const { idle, breath } = dynamics;
+    const horizon = barStyle === 'horizon';
 
     for (let i = 0; i < barCount; i++) {
       // Mirror: bar i and bar (barCount - 1 - i) show the same frequencies.
@@ -142,7 +149,13 @@ export const AudioBars = ({
       const height = MIN_HEIGHT + normalizedValue * MAX_HEIGHT + idleHeight;
 
       dummy.position.set(Math.cos(angle) * RADIUS, height / 2, Math.sin(angle) * RADIUS);
-      dummy.rotation.set(0, -angle, 0);
+      if (horizon) {
+        // Lie flat, pointing at the centre like a spoke, floating up as it grows.
+        dummy.lookAt(0, height / 2, 0);
+        dummy.rotateX(Math.PI / 2);
+      } else {
+        dummy.rotation.set(0, -angle, 0);
+      }
       dummy.scale.set(barWidth, height, barWidth);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
@@ -167,8 +180,19 @@ export const AudioBars = ({
         peaks[i] = Math.max(normalizedValue, peaks[i] - speeds[i] * dt);
       }
 
-      const capY = MIN_HEIGHT + peaks[i] * MAX_HEIGHT + idleHeight + CAP_GAP + CAP_HEIGHT / 2;
-      dummy.position.set(Math.cos(angle) * RADIUS, capY, Math.sin(angle) * RADIUS);
+      const peakHeight = MIN_HEIGHT + peaks[i] * MAX_HEIGHT + idleHeight;
+      if (horizon) {
+        // The cap marks the outer tip the bar last reached, at that bar's height.
+        const capRadius = RADIUS + peakHeight / 2 + CAP_GAP + CAP_HEIGHT / 2;
+        dummy.position.set(Math.cos(angle) * capRadius, peakHeight / 2, Math.sin(angle) * capRadius);
+        dummy.lookAt(0, peakHeight / 2, 0);
+        dummy.rotateX(Math.PI / 2);
+      } else {
+        // The cap hangs just above the top the bar last reached.
+        const capY = peakHeight + CAP_GAP + CAP_HEIGHT / 2;
+        dummy.position.set(Math.cos(angle) * RADIUS, capY, Math.sin(angle) * RADIUS);
+        dummy.rotation.set(0, -angle, 0);
+      }
       dummy.scale.set(barWidth, CAP_HEIGHT, barWidth);
       dummy.updateMatrix();
       caps.setMatrixAt(i, dummy.matrix);
